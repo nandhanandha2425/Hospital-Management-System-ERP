@@ -1,0 +1,19 @@
+# Local development database only. Synthetic data only; never put real patient data here.
+services:
+  mysql:
+    image: mysql:8.0
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: root_local_only
+      MYSQL_DATABASE: hms
+      MYSQL_USER: hms
+      MYSQL_PASSWORD: hms_local_only
+    volumes:
+      - hms_mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot_local_only"]
+      interval: 5s
+      retries: 20
+volumes:
+  hms_mysql:
