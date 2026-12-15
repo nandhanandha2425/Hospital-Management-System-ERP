@@ -44,6 +44,9 @@ class HandleInertiaRequests extends Middleware
             'quote' => ['message' => trim($message), 'author' => trim($author)],
             'auth' => [
                 'user' => $request->user(),
+                // Cosmetic only (show/hide UI); the server enforces every permission.
+                'roles' => fn () => $request->user()?->roleNames() ?? [],
+                'permissions' => fn () => $request->user()?->permissionNames() ?? [],
             ],
         ]);
     }

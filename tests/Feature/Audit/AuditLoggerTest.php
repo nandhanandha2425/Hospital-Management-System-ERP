@@ -79,6 +79,7 @@ it('resolves user, branch, ip and a hashed user agent from the request', functio
 });
 
 it('falls back to the request branch attribute when no resolver is set', function () {
+    AuditLogger::resolveBranchUsing(null); // RbacServiceProvider registers one at boot
     request()->attributes->set('branch_id', 9);
 
     expect(audit('patient.viewed')->branch_id)->toBe(9);
