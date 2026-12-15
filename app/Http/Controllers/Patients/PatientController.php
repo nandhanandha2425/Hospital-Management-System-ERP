@@ -77,7 +77,6 @@ class PatientController extends Controller
 
         return Inertia::render('hms/reception/PatientSearch', PatientSearchController::pageProps($request, [
             'patient' => $detail,
-            'duplicate_match' => null,
         ]));
     }
 
@@ -150,7 +149,9 @@ class PatientController extends Controller
             $first = $e->matches[0];
             $request->session()->flash('patients.duplicate_match', [
                 'patient' => $this->presenter->summary($first->patient),
-                'matched_on' => array_values(array_intersect($first->matchedOn(), ['name', 'dob', 'sex'])),
+                'matched_on' => $first->matchedOn(),
+                'tier' => $first->tier,
+                'source' => 'registration',
             ]);
 
             throw $request->remap(ValidationException::withMessages([

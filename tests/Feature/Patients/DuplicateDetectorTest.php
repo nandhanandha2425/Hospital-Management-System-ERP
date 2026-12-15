@@ -3,8 +3,10 @@
 require_once __DIR__.'/PatientTestHelpers.php';
 
 use App\Models\Patient;
+use App\Services\Patients\DuplicateDecision;
 use App\Services\Patients\DuplicateMatch;
 use App\Services\Patients\DuplicatePatientException;
+use App\Services\Patients\PatientAge;
 use App\Services\Patients\PatientRegistrationService;
 
 beforeEach(function () {
@@ -30,7 +32,7 @@ it('reports a possible match for a phonetic variant with the same gender and DOB
     foreach ([
         ['name' => 'Ramesh Sarma', 'dob' => '1985-04-12'],
         ['name' => 'Ramesh Sarma', 'dob' => '1985-11-30'],
-        ['name' => 'Sharma Ramesh', 'dob' => null, 'age_years_approx' => App\Services\Patients\PatientAge::fromDob('1985-04-12') + 1],
+        ['name' => 'Sharma Ramesh', 'dob' => null, 'age_years_approx' => PatientAge::fromDob('1985-04-12') + 1],
     ] as $variant) {
         $matches = ($this->check)([...$variant, 'mobile' => '9000099999']);
         expect($matches)->toHaveCount(1)
@@ -68,7 +70,7 @@ it('never matches on mobile alone', function () {
 it('combines reasons and ranks hard matches first', function () {
     $soft = registerAs($this->reception, ['name' => 'Ramesh Varma', 'mobile' => '9000011111']);
     $hard = registerAs($this->reception, ['name' => 'Ramesh Verma', 'mobile' => '9000022222'],
-        App\Services\Patients\DuplicateDecision::override('Different person, checked ID', $soft->id));
+        DuplicateDecision::override('Different person, checked ID', $soft->id));
 
     $matches = ($this->check)(['name' => 'Ramesh Verma', 'mobile' => '9000022222']);
 

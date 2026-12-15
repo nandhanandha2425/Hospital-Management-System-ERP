@@ -1,12 +1,13 @@
 <?php
 
 use App\Enums\AppointmentStatus;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Appointment;
 use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\User;
 use Carbon\CarbonImmutable;
-use Inertia\Inertia;
+use Illuminate\Http\Request;
 use Tests\Feature\Scheduling\SchedulingFixtures as F;
 
 beforeEach(function () {
@@ -34,7 +35,9 @@ function bookedAppointment(array $attributes = []): Appointment
 
 function inertiaGet(User $user, string $url)
 {
-    return test()->actingAs($user)->get($url, ['X-Inertia' => 'true', 'X-Inertia-Version' => Inertia::getVersion()]);
+    $version = (new HandleInertiaRequests)->version(Request::create($url));
+
+    return test()->actingAs($user)->get($url, ['X-Inertia' => 'true', 'X-Inertia-Version' => $version ?? '']);
 }
 
 // ------------------------------------------------------- permission matrix
@@ -45,7 +48,8 @@ $viewers = ['receptionist', 'doctor', 'nurse', 'billing'];
 
 it('guards GET /appointments, /doctors and /appointments/slots with appointments.view', function (string $role) use ($viewers) {
     $user = F::user($role);
-    $slots = '/appointments/slots?doctor_id='.$this->doctor->id.'&date='.F::DAY;
+    $doctorId = $role === 'doctor' ? $user->id : $this->doctor->id;
+    $slots = '/appointments/slots?doctor_id='.$doctorId.'&date='.F::DAY;
     $allowed = in_array($role, $viewers, true);
 
     foreach (['/appointments', '/doctors', $slots] as $url) {
@@ -93,7 +97,7 @@ it('guards the admin schedule screens with users.manage', function (string $role
     $responses = [
         $this->actingAs($user)->getJson('/admin/doctor-schedules'),
         $this->actingAs($user)->postJson('/admin/doctor-schedules', $body),
-        $this->actingAs($user)->putJson("/admin/doctor-schedules/{$schedule->id}", $body),
+        $this->actingAs($user)->putJson("/admin/doctor-schedules/{$schedule->id}", ['weekday' => 5, 'end_time' => '11:00'] + $body),
         $this->actingAs($user)->postJson("/admin/doctor-schedules/{$schedule->id}/deactivate"),
     ];
 
@@ -113,7 +117,7 @@ it('requires login', function () {
 it('blocks a deactivated user', function () {
     $this->reception->forceFill(['is_active' => false])->save();
 
-    $this->actingAs($this->reception)->getJson('/appointments')->assertForbidden();
+    $this->actingAs($this->reception)->getJson('/appointments')->assertUnauthorized();
 });
 
 // ----------------------------------------------------------------- listing
@@ -128,7 +132,7 @@ it('lists the day for reception with every doctor and filters by doctor', functi
     $all = $this->actingAs($this->reception)->getJson('/appointments?date='.F::DAY)->assertOk();
     expect(collect($all->json('data'))->pluck('id')->all())->toBe([(string) $mine->id, (string) $theirs->id]);
 
-    $filtered = $this->actingAs($this->reception)->getJson("/appointments?date=".F::DAY."&doctor_id={$second->id}")->assertOk();
+    $filtered = $this->actingAs($this->reception)->getJson('/appointments?date='.F::DAY."&doctor_id={$second->id}")->assertOk();
     expect(collect($filtered->json('data'))->pluck('id')->all())->toBe([(string) $theirs->id]);
 
     $row = $all->json('data.0');
@@ -144,7 +148,7 @@ it('shows a doctor only their own appointments, whatever the filter says', funct
     $mine = bookedAppointment();
     bookedAppointment(['doctor_id' => $second->id, 'start' => F::at('09:15'), 'patient_id' => F::patient()->id]);
 
-    $response = $this->actingAs($this->doctor)->getJson("/appointments?date=".F::DAY."&doctor_id={$second->id}")->assertOk();
+    $response = $this->actingAs($this->doctor)->getJson('/appointments?date='.F::DAY."&doctor_id={$second->id}")->assertOk();
 
     expect(collect($response->json('data'))->pluck('id')->all())->toBe([(string) $mine->id]);
     $this->actingAs($this->doctor)->getJson('/appointments/slots?doctor_id='.$second->id.'&date='.F::DAY)->assertForbidden();

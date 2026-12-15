@@ -4,6 +4,7 @@ use App\Enums\EncounterStatus;
 use App\Models\Branch;
 use App\Models\Encounter;
 use App\Models\User;
+use App\Services\Opd\OpdClock;
 
 /**
  * Shared fixtures for the consultations and vitals tests (synthetic data only).
@@ -29,6 +30,7 @@ function clinicWorld(): array
             'branch_id' => $branch->id,
             'doctor_id' => $doctor->id,
             'status' => EncounterStatus::Waiting,
+            'token_date' => app(OpdClock::class)->today(),
         ]),
     ];
 }

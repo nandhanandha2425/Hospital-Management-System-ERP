@@ -48,7 +48,7 @@ Today's OPD uses the same slot windows on every day of the week, including Sunda
 
 Patient mix: 9 minors with a guardian, 2 patients with an approximate age and no DOB (no dedup key), and the rest with a DOB. Patients 10 to 59 (roster order) are used for today's OPD. Patients 1 to 10 are the duplicate and family cases below, and they are kept out of today's queue.
 
-Columns the seeder fills directly: `name_normalized` is lowercase and trimmed. `name_phonetic` stays NULL unless `App\Services\Patients\NameNormalizer::phonetic()` exists. `dedup_key` uses the same recipe as the patients service, and is NULL for patients without a DOB. `UHID` counters are set so the next UHID is `BR1-000061`.
+The seeder uses `PatientNameNormalizer` for both `name_normalized` and `name_phonetic`. It uses the same deduplication key as patient registration and leaves it empty when the date of birth is unknown. The next UHID is `BR1-000061`.
 
 ## Duplicate demo cheat sheet
 

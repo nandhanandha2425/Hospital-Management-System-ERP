@@ -10,6 +10,7 @@ use App\Models\Encounter;
 use App\Models\Patient;
 use App\Models\User;
 use App\Models\Vital;
+use App\Services\Scheduling\AppointmentService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
@@ -147,7 +148,7 @@ class QueuePresenter
             'patient' => $appointment->patient ? $this->patient($appointment->patient) : null,
             'visit_type' => $appointment->visit_type->value,
             'status' => $status,
-            'is_overdue' => $status === 'booked' && $now->gt($appointment->slot_start->addMinutes($this->clock->graceMinutes())),
+            'is_overdue' => AppointmentService::isOverdue($appointment, $now),
             'token' => $encounter ? TokenService::label($encounter->token_no) : null,
             'encounter_id' => $encounter ? (string) $encounter->getKey() : null,
         ];

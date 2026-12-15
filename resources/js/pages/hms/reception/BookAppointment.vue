@@ -32,7 +32,13 @@ const crumbs = [{ title: 'Appointments', href: '/appointments' }];
 
 /* ------------------------------ Form state ------------------------------ */
 
-const patient = ref<PatientOption | null>(null);
+const patient = ref<PatientOption | null>(props.patient ?? null);
+watch(
+    () => props.patient,
+    (selected) => {
+        patient.value = selected ?? null;
+    },
+);
 const doctorId = ref(props.doctor_id || (props.doctors.length === 1 ? props.doctors[0].id : ''));
 const date = ref(props.date || props.today);
 const visitType = ref<VisitType>('new');
@@ -56,24 +62,30 @@ const canSubmit = computed(
 );
 
 const selectedDoctor = computed(() => props.doctors.find((d) => d.id === doctorId.value));
+const slotPatientId = computed(() => rescheduling.value?.patient.id ?? patient.value?.id);
 
 /* -------------------------------- Slots --------------------------------- */
 
 let slotRequest = 0;
 
 async function loadSlots() {
+    const request = ++slotRequest;
     selectedSlot.value = null;
     slotsFailed.value = false;
 
     if (!doctorId.value || !date.value) {
         slots.value = [];
+        loadingSlots.value = false;
         return;
     }
 
-    const request = ++slotRequest;
     loadingSlots.value = true;
     try {
-        const body = await getJson<{ slots: SlotView[] }>(props.endpoints.slots, { doctor_id: doctorId.value, date: date.value });
+        const params = { doctor_id: doctorId.value, date: date.value };
+        const body = await getJson<{ slots: SlotView[] }>(
+            props.endpoints.slots,
+            slotPatientId.value ? { ...params, patient_id: String(slotPatientId.value) } : params,
+        );
         if (request === slotRequest) slots.value = body.slots;
     } catch {
         if (request === slotRequest) {
@@ -87,7 +99,6 @@ async function loadSlots() {
 
 /** Reload the day list (partial reload) and the slot grid for the chosen doctor and date. */
 function refreshAll() {
-    loadSlots();
     router.get(
         props.endpoints.list,
         { date: date.value, doctor_id: doctorId.value || undefined },
@@ -96,6 +107,7 @@ function refreshAll() {
 }
 
 watch([doctorId, date], refreshAll);
+watch([doctorId, date, slotPatientId], loadSlots);
 onMounted(loadSlots);
 onBeforeUnmount(() => slotRequest++);
 

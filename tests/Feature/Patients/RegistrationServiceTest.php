@@ -12,6 +12,7 @@ use App\Services\Patients\DuplicatePatientException;
 use App\Services\Patients\PatientIdentity;
 use App\Services\Patients\PatientRegistrationService;
 use App\Services\Patients\UhidGenerator;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
 
 beforeEach(function () {
@@ -235,12 +236,12 @@ it('refuses users without patients.create, and branches the user is not in', fun
     $doctor = staff('doctor');
     $this->actingAs($doctor);
     expect(fn () => app(PatientRegistrationService::class)->register(patientData(), $doctor))
-        ->toThrow(Illuminate\Auth\Access\AuthorizationException::class);
+        ->toThrow(AuthorizationException::class);
 
     $br2 = patientBranch('BR2');
     $this->actingAs($this->reception);
     expect(fn () => app(PatientRegistrationService::class)->register(patientData(['branch_id' => $br2->id]), $this->reception))
-        ->toThrow(Illuminate\Auth\Access\AuthorizationException::class);
+        ->toThrow(AuthorizationException::class);
 });
 
 it('never writes names, mobiles or dates of birth into the audit trail', function () {

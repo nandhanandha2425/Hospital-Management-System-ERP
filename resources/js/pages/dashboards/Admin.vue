@@ -5,8 +5,9 @@ import DashboardPlaceholder from './DashboardPlaceholder.vue';
 
 <template>
     <DashboardPlaceholder title="Administration" href="/dashboards/admin" description="Staff accounts, audit and reports">
-        <p class="mt-4 text-sm">
-            <TextLink :href="route('admin.users.index')">Manage staff accounts</TextLink>
-        </p>
+        <ul class="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            <li><TextLink :href="route('admin.users.index')">Manage staff accounts</TextLink></li>
+            <li><TextLink href="/admin/doctor-schedules">Manage doctor schedules</TextLink></li>
+        </ul>
     </DashboardPlaceholder>
 </template>

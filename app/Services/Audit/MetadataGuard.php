@@ -27,7 +27,8 @@ final class MetadataGuard
         foreach ($metadata as $key => $value) {
             $keyPath = ltrim($path.'.'.$key, '.');
 
-            if (is_string($key) && ! str_ends_with($key, '_hash') && SensitiveData::isSensitiveKey($key)) {
+            $hashField = is_string($key) && str_ends_with($key, '_hash');
+            if (! $hashField && is_string($key) && SensitiveData::isSensitiveKey($key)) {
                 throw new InvalidAuditEntry("Audit metadata key '{$keyPath}' looks like personal data. Store IDs or field names only.");
             }
 
@@ -43,6 +44,10 @@ final class MetadataGuard
 
             if (! is_string($value)) {
                 throw new InvalidAuditEntry("Audit metadata '{$keyPath}' must be a scalar, got ".get_debug_type($value).'.');
+            }
+
+            if ($hashField && preg_match('/\A[a-f0-9]{64}\z/', $value)) {
+                continue;
             }
 
             if (! preg_match(self::SAFE_STRING, $value) || SensitiveData::containsPattern($value)) {

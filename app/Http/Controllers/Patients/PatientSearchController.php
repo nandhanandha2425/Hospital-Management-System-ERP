@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Patients;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Patients\PatientDataRequest;
 use App\Models\Patient;
 use App\Services\Patients\DuplicateMatch;
 use App\Services\Patients\PatientPresenter;
@@ -127,9 +128,10 @@ class PatientSearchController extends Controller
             'query' => '',
             'searched' => false,
             'results' => [],
-            'duplicate_match' => null,
-            'prefill' => null,
+            'duplicate_match' => $request->session()->get('patients.duplicate_match'),
+            'prefill' => self::registrationPrefill($request),
             'patient' => null,
+            'status' => $request->session()->get('status'),
             'can_register' => $request->user()?->can('create', Patient::class) ?? false,
             'guardian_relations' => ['Father', 'Mother', 'Spouse', 'Son', 'Daughter', 'Brother', 'Sister', 'Grandparent', 'Other'],
             'id_types' => [
@@ -144,5 +146,26 @@ class PatientSearchController extends Controller
             'breadcrumbs' => [['title' => 'Patients', 'href' => route('patients.search')]],
             ...$overrides,
         ];
+    }
+
+    /** @return array<string, string>|null */
+    private static function registrationPrefill(Request $request): ?array
+    {
+        $old = $request->old();
+        foreach (PatientDataRequest::ALIASES as $field => $alias) {
+            if (! array_key_exists($alias, $old) && array_key_exists($field, $old)) {
+                $old[$alias] = $old[$field];
+            }
+        }
+        if (! array_key_exists('id_type', $old) && isset($old['abha_id'])) {
+            $old['id_type'] = 'abha';
+        }
+
+        $fields = array_intersect_key($old, array_flip([
+            'full_name', 'sex', 'dob', 'approx_age_years', 'mobile',
+            'guardian_name', 'guardian_relation', 'id_type', 'id_number',
+        ]));
+
+        return $fields === [] ? null : array_map(fn ($value) => is_scalar($value) ? (string) $value : '', $fields);
     }
 }

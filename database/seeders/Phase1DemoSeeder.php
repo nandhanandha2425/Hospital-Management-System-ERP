@@ -18,6 +18,8 @@ use App\Models\TokenCounter;
 use App\Models\UhidCounter;
 use App\Models\User;
 use App\Models\Vital;
+use App\Services\Patients\PatientNameNormalizer;
+use App\Services\Scheduling\SlotGenerator;
 use Carbon\CarbonImmutable;
 use Database\Seeders\Support\DemoRoster;
 use Database\Seeders\Support\DemoStaff;
@@ -178,9 +180,10 @@ class Phase1DemoSeeder extends Seeder
         $existing = Patient::acrossBranches()->where('branch_id', $branch->id)->pluck('uhid');
         $firstNumber = $existing->map(fn (string $uhid) => (int) substr($uhid, strrpos($uhid, '-') + 1))->max() ?? 0;
         $patients = [];
+        $names = app(PatientNameNormalizer::class);
 
         foreach (DemoRoster::patients() as $index => $row) {
-            $normalized = $this->normalize($row['name']);
+            $normalized = $names->normalize($row['name']);
             $gender = Gender::from($row['gender']);
             $mobile = DemoRoster::mobileFor($index);
             $dob = $row['dob'] ?? null;
@@ -190,7 +193,7 @@ class Phase1DemoSeeder extends Seeder
                 'uhid' => sprintf('%s-%06d', $branch->code, $firstNumber + $index + 1),
                 'name' => $row['name'],
                 'name_normalized' => $normalized,
-                'name_phonetic' => $this->phonetic($normalized),
+                'name_phonetic' => $names->phonetic($normalized),
                 'dob' => $dob,
                 'age_years_approx' => $row['age'] ?? null,
                 'gender' => $gender,
@@ -222,7 +225,7 @@ class Phase1DemoSeeder extends Seeder
      */
     private function seedOpd(Branch $branch, array $patients, array $doctors, User $receptionist, User $nurse): void
     {
-        $day = CarbonImmutable::now(config('app.timezone'))->startOfDay();
+        $day = SlotGenerator::localDay(now());
         $tokenDate = $day->toDateString();
         $slots = $this->slotStarts($day);
         $now = CarbonImmutable::now('UTC');
@@ -428,25 +431,5 @@ class Phase1DemoSeeder extends Seeder
             'height_cm' => number_format(158.0 + $token * 3.5, 1, '.', ''),
             'spo2' => 97 - $token % 2,
         ];
-    }
-
-    /** Lowercase and trim, collapsing whitespace. A plain fallback, not a phonetic key. */
-    private function normalize(string $name): string
-    {
-        return mb_strtolower(trim(preg_replace('/\s+/u', ' ', $name)));
-    }
-
-    /**
-     * Phonetic key when a normalizer class exists (checked, not required). Null otherwise.
-     */
-    private function phonetic(string $normalized): ?string
-    {
-        $class = 'App\\Services\\Patients\\NameNormalizer';
-
-        if (class_exists($class) && method_exists($class, 'phonetic')) {
-            return app($class)->phonetic($normalized);
-        }
-
-        return null;
     }
 }

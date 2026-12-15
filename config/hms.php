@@ -17,4 +17,16 @@ return [
     /* How far ahead appointments may be booked. */
     'booking_horizon_days' => (int) env('HMS_BOOKING_HORIZON_DAYS', 90),
 
+    // Minutes before a scheduled slot when reception can check in a patient.
+    'checkin_early_minutes' => 60,
+
+    // Minutes of lateness before queue order follows arrival time.
+    'queue_grace_minutes' => 15,
+
+    // Seconds between queue refreshes. Set to zero to disable polling.
+    'queue_poll_seconds' => 15,
+
+    // Minutes when the recorder can correct a vital in place.
+    'vitals_edit_window_minutes' => 15,
+
 ];

@@ -2,19 +2,35 @@
 import { formatDateLong, formatTime, formatWait } from '@/components/hms/format';
 import FormField from '@/components/hms/FormField.vue';
 import ReasonDialog from '@/components/hms/ReasonDialog.vue';
+import { fillTemplate } from '@/components/hms/scheduling/api';
 import StatusPill from '@/components/hms/StatusPill.vue';
 import { selectClass } from '@/components/hms/styles';
 import { useAction } from '@/components/hms/useAction';
+import { usePolling } from '@/components/hms/usePolling';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import HmsPage from '@/layouts/hms/HmsPage.vue';
 import type { AppointmentRow, DoctorQueue, OpdDeskProps, QueueEntry, QueueStatus } from '@/types/hms';
-import { ArrowDown, ArrowUp, CalendarPlus, Footprints, LogIn, UserX } from 'lucide-vue-next';
+import { ArrowDown, ArrowUp, CalendarPlus, Footprints, LogIn, UserX, X } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 
 const props = defineProps<OpdDeskProps>();
 
-const { notice, post, visit } = useAction();
+const { notice, busy, errors, post, visit } = useAction();
+const errorMessages = computed(() => Object.values(errors.value));
+const permissions = computed(
+    () =>
+        props.can ?? {
+            check_in: !props.endpoints,
+            manage_queue: !props.endpoints,
+            mark_no_show: !props.endpoints,
+            book_appointment: !props.endpoints,
+        },
+);
+usePolling({
+    intervalSeconds: () => (props.endpoints ? (props.polling_interval_seconds ?? 0) : 0),
+    only: ['date', 'appointments', 'queues', 'generated_at', 'selected_doctor_id'],
+});
 
 // Local copies so the preview can show check-in and reorder without a backend. With a backend, props replace them on every reload.
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -29,6 +45,12 @@ watch(
     () => props.queues,
     (v) => (queues.value = clone(v)),
 );
+watch(
+    () => props.selected_doctor_id,
+    (id) => {
+        doctorId.value = id;
+    },
+);
 
 const inPreview = computed(() => !props.endpoints);
 const visibleRows = computed(() =>
@@ -38,7 +60,7 @@ const selectedDoctor = computed(() => props.doctors.find((d) => d.id === doctorI
 
 function changeDoctor() {
     post(props.endpoints?.select_doctor, { doctor_id: doctorId.value }, 'Change doctor', undefined, {
-        only: ['appointments', 'selected_doctor_id', 'queues'],
+        only: ['appointments', 'selected_doctor_id', 'queues', 'errors', 'notice'],
     });
 }
 
@@ -52,7 +74,8 @@ function statusView(a: AppointmentRow) {
 }
 
 function checkIn(a: AppointmentRow) {
-    post(props.endpoints?.check_in, { appointment_id: a.id }, 'Check in', () => {
+    const url = props.endpoints?.check_in;
+    post(url ? fillTemplate(url, 'appointment', a.id) : undefined, {}, 'Check in', () => {
         const q = queues.value.find((x) => x.doctor.id === doctorId.value);
         if (!q) return;
         const token = `T-${String(q.entries.length + 1).padStart(2, '0')}`;
@@ -78,7 +101,8 @@ function checkIn(a: AppointmentRow) {
 }
 
 function markNoShow(a: AppointmentRow) {
-    post(props.endpoints?.mark_no_show, { appointment_id: a.id }, 'Mark no-show', () => {
+    const url = props.endpoints?.mark_no_show;
+    post(url ? fillTemplate(url, 'appointment', a.id) : undefined, { return_to_desk: true }, 'Mark no-show', () => {
         a.status = 'no_show';
         a.is_overdue = false;
     });
@@ -119,7 +143,8 @@ function askReorder(q: DoctorQueue, e: QueueEntry, direction: 'up' | 'down') {
 function confirmReorder(reason: string) {
     const p = pending.value;
     if (!p) return;
-    post(props.endpoints?.reorder, { encounter_id: p.entry.encounter_id, direction: p.direction, reason }, 'Reorder queue', () => {
+    const url = props.endpoints?.reorder;
+    post(url ? fillTemplate(url, 'encounter', p.entry.encounter_id) : undefined, { direction: p.direction, reason }, 'Reorder queue', () => {
         const q = queues.value.find((x) => x.doctor.id === p.doctorId);
         if (!q) return;
         const idx = q.entries.findIndex((x) => x.encounter_id === p.entry.encounter_id);
@@ -132,23 +157,46 @@ function confirmReorder(reason: string) {
     pending.value = null;
 }
 
+const cancelling = ref<QueueEntry | null>(null);
+const cancelOpen = computed({
+    get: () => cancelling.value !== null,
+    set: (open: boolean) => {
+        if (!open) cancelling.value = null;
+    },
+});
+
+function confirmCancel(reason: string) {
+    if (!cancelling.value || !props.endpoints?.cancel) return;
+    post(fillTemplate(props.endpoints.cancel, 'encounter', cancelling.value.encounter_id), { reason }, 'Cancel check-in');
+    cancelling.value = null;
+}
+
 const summaryLine = (q: DoctorQueue) =>
     `${q.summary.in_consult} in consult · ${q.summary.waiting} waiting · average wait ${q.summary.avg_wait_minutes === null ? 'n/a' : formatWait(q.summary.avg_wait_minutes)}`;
 </script>
 
 <template>
-    <HmsPage title="OPD desk" :description="formatDateLong(date)" :breadcrumbs="breadcrumbs" :notice="notice">
+    <HmsPage title="OPD desk" :description="formatDateLong(date)" :breadcrumbs="breadcrumbs" :notice="notice ?? props.notice">
         <template #actions>
-            <Button type="button" class="h-10" @click="visit(endpoints?.walk_in, 'Walk-in')">
+            <Button v-if="permissions.check_in" type="button" class="h-10" @click="visit(endpoints?.walk_in, 'Walk-in')">
                 <Footprints aria-hidden="true" />
                 + Walk-in
             </Button>
-            <Button type="button" variant="outline" class="h-10" @click="visit(endpoints?.book_appointment, 'Book appointment')">
+            <Button
+                v-if="permissions.book_appointment"
+                type="button"
+                variant="outline"
+                class="h-10"
+                @click="visit(endpoints?.book_appointment, 'Book appointment')"
+            >
                 <CalendarPlus aria-hidden="true" />
                 + Book appointment
             </Button>
         </template>
 
+        <ul v-if="errorMessages.length" class="rounded-md border border-destructive/50 p-3 text-sm text-destructive" role="alert">
+            <li v-for="error in errorMessages" :key="error">{{ error }}</li>
+        </ul>
         <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <!-- Appointments -->
             <section aria-labelledby="appts-heading">
@@ -161,7 +209,13 @@ const summaryLine = (q: DoctorQueue) =>
                         <div class="max-w-xs">
                             <FormField id="doctor-select" label="Doctor">
                                 <template #default="{ id }">
-                                    <select :id="id" v-model="doctorId" :class="selectClass" @change="changeDoctor">
+                                    <select
+                                        :id="id"
+                                        v-model="doctorId"
+                                        :class="selectClass"
+                                        :disabled="busy || !doctors.length"
+                                        @change="changeDoctor"
+                                    >
                                         <option v-for="d in doctors" :key="d.id" :value="d.id">{{ d.name }} ({{ d.department }})</option>
                                     </select>
                                 </template>
@@ -189,9 +243,11 @@ const summaryLine = (q: DoctorQueue) =>
                                     <StatusPill :tone="statusView(a).tone">{{ statusView(a).label }}</StatusPill>
                                     <template v-if="a.status === 'booked'">
                                         <Button
+                                            v-if="permissions.check_in"
                                             type="button"
                                             size="sm"
                                             class="h-9"
+                                            :disabled="busy"
                                             :aria-label="`Check in ${a.patient.full_name}`"
                                             @click="checkIn(a)"
                                         >
@@ -199,11 +255,12 @@ const summaryLine = (q: DoctorQueue) =>
                                             Check in
                                         </Button>
                                         <Button
-                                            v-if="a.is_overdue"
+                                            v-if="a.is_overdue && permissions.mark_no_show"
                                             type="button"
                                             size="sm"
                                             variant="outline"
                                             class="h-9"
+                                            :disabled="busy"
                                             :aria-label="`Mark ${a.patient.full_name} as no-show`"
                                             @click="markNoShow(a)"
                                         >
@@ -249,13 +306,18 @@ const summaryLine = (q: DoctorQueue) =>
                                 </div>
                                 <div class="flex items-center gap-2 sm:justify-end">
                                     <StatusPill :tone="statusTone[e.status]">{{ statusLabel[e.status] }}</StatusPill>
-                                    <div v-if="e.status === 'waiting'" class="flex gap-1" role="group" :aria-label="`Reorder ${e.patient.full_name}`">
+                                    <div
+                                        v-if="e.status === 'waiting' && permissions.manage_queue"
+                                        class="flex gap-1"
+                                        role="group"
+                                        :aria-label="`Queue actions for ${e.patient.full_name}`"
+                                    >
                                         <Button
                                             type="button"
                                             variant="outline"
                                             size="icon"
                                             class="size-9"
-                                            :disabled="!canMove(q, e, 'up')"
+                                            :disabled="busy || !canMove(q, e, 'up')"
                                             :aria-label="`Move ${e.patient.full_name} (${e.token}) earlier in the queue`"
                                             @click="askReorder(q, e, 'up')"
                                         >
@@ -266,17 +328,32 @@ const summaryLine = (q: DoctorQueue) =>
                                             variant="outline"
                                             size="icon"
                                             class="size-9"
-                                            :disabled="!canMove(q, e, 'down')"
+                                            :disabled="busy || !canMove(q, e, 'down')"
                                             :aria-label="`Move ${e.patient.full_name} (${e.token}) later in the queue`"
                                             @click="askReorder(q, e, 'down')"
                                         >
                                             <ArrowDown aria-hidden="true" />
                                         </Button>
+                                        <Button
+                                            v-if="endpoints?.cancel"
+                                            type="button"
+                                            variant="outline"
+                                            size="icon"
+                                            class="size-9"
+                                            :disabled="busy"
+                                            :aria-label="`Cancel check-in for ${e.patient.full_name} (${e.token})`"
+                                            @click="cancelling = e"
+                                        >
+                                            <X aria-hidden="true" />
+                                        </Button>
                                     </div>
                                 </div>
                             </li>
                         </ol>
-                        <p v-if="q.entries.some((e) => e.status === 'waiting')" class="mt-3 text-xs text-muted-foreground">
+                        <p
+                            v-if="permissions.manage_queue && q.entries.some((e) => e.status === 'waiting')"
+                            class="mt-3 text-xs text-muted-foreground"
+                        >
                             Moving a patient earlier or later needs a reason. It is saved in the audit log.
                         </p>
                     </CardContent>
@@ -293,6 +370,16 @@ const summaryLine = (q: DoctorQueue) =>
             :min-length="5"
             :suggestions="reorder_reasons"
             @confirm="confirmReorder"
+        />
+        <ReasonDialog
+            v-model:open="cancelOpen"
+            title="Cancel check-in"
+            description="This removes the patient from the queue. Enter a reason for the audit log."
+            confirm-label="Cancel check-in"
+            reason-label="Reason for cancelling"
+            :min-length="5"
+            destructive
+            @confirm="confirmCancel"
         />
     </HmsPage>
 </template>

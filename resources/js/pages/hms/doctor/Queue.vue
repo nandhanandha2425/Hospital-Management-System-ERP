@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { formatTime, formatTimeSeconds, formatWait, sexLabel } from '@/components/hms/format';
+import { fillTemplate } from '@/components/hms/scheduling/api';
 import StatusPill from '@/components/hms/StatusPill.vue';
 import { touchButton } from '@/components/hms/styles';
 import { useAction } from '@/components/hms/useAction';
@@ -13,9 +14,10 @@ import { computed, ref, watch } from 'vue';
 
 const props = withDefaults(defineProps<DoctorQueueProps>(), { polling_interval_seconds: 15 });
 
-const { notice, post, visit } = useAction();
+const { notice, busy, errors, post, visit } = useAction();
+const errorMessages = computed(() => Object.values(errors.value));
 const { refreshing, lastRefreshedAt, enabled, refresh } = usePolling({
-    intervalSeconds: () => props.polling_interval_seconds,
+    intervalSeconds: () => (props.endpoints ? props.polling_interval_seconds : 0),
     only: ['queue', 'generated_at'],
 });
 
@@ -32,18 +34,23 @@ const statusLabel: Record<QueueStatus, string> = { waiting: 'Waiting', called: '
 const statusTone: Record<QueueStatus, 'info' | 'warning' | 'success'> = { waiting: 'info', called: 'warning', in_consult: 'success' };
 
 function callIn(e: QueueEntry) {
-    post(props.endpoints?.call_in, { encounter_id: e.encounter_id }, 'Call in', () => {
-        e.status = 'called';
+    const url = props.endpoints?.call_in;
+    post(url ? fillTemplate(url, 'encounter', e.encounter_id) : undefined, {}, 'Call in', () => {
+        e.status = 'in_consult';
     });
 }
 
 function open(e: QueueEntry) {
-    visit(props.endpoints ? props.endpoints.open.replace('{encounter}', encodeURIComponent(e.encounter_id)) : undefined, 'Open consultation');
+    if (!props.endpoints) {
+        visit(undefined, 'Open consultation');
+        return;
+    }
+    post(fillTemplate(props.endpoints.open, 'encounter', e.encounter_id), {}, 'Open consultation');
 }
 </script>
 
 <template>
-    <HmsPage title="My queue" :description="doctor.name + ' · ' + doctor.department" :breadcrumbs="breadcrumbs" :notice="notice">
+    <HmsPage title="My queue" :description="doctor.name + ' · ' + doctor.department" :breadcrumbs="breadcrumbs" :notice="notice ?? props.notice">
         <template #actions>
             <StatusPill tone="info" :icon="false" class="px-3 py-1 text-sm">
                 <span role="status" aria-live="polite">{{ waitingCount }} waiting</span>
@@ -62,6 +69,9 @@ function open(e: QueueEntry) {
             </Button>
         </template>
 
+        <ul v-if="errorMessages.length" class="rounded-md border border-destructive/50 p-3 text-sm text-destructive" role="alert">
+            <li v-for="error in errorMessages" :key="error">{{ error }}</li>
+        </ul>
         <p v-if="!entries.length" class="rounded-lg border border-dashed p-8 text-center text-muted-foreground">
             No patients are checked in for you right now.
         </p>
@@ -100,7 +110,7 @@ function open(e: QueueEntry) {
                         type="button"
                         variant="outline"
                         :class="touchButton"
-                        :disabled="e.status === 'called'"
+                        :disabled="busy || e.status === 'called'"
                         :aria-label="`Call in ${e.patient.full_name}, token ${e.token}`"
                         @click="callIn(e)"
                     >
@@ -110,6 +120,7 @@ function open(e: QueueEntry) {
                     <Button
                         type="button"
                         :class="touchButton"
+                        :disabled="busy"
                         :aria-label="`Open consultation for ${e.patient.full_name}, token ${e.token}`"
                         @click="open(e)"
                     >

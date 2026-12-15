@@ -63,9 +63,12 @@ class QueueController extends OpdController
             'queues' => fn () => $this->deskQueues($doctors->all(), $day),
             'reorder_reasons' => ['Medical emergency', 'Elderly or unable to wait', 'Doctor requested', 'Token entered in error'],
             'polling_interval_seconds' => $this->clock->pollSeconds(),
+            'notice' => $request->session()->get('success') ?? $request->session()->get('status'),
             'can' => [
                 'check_in' => $user->hasPermission('appointments.checkin'),
                 'manage_queue' => $user->hasPermission('queue.manage'),
+                'mark_no_show' => $user->hasPermission('appointments.edit'),
+                'book_appointment' => $user->hasPermission('appointments.create'),
             ],
             'endpoints' => [
                 'select_doctor' => route('opd.desk.select-doctor', [], false),
@@ -73,7 +76,7 @@ class QueueController extends OpdController
                 'mark_no_show' => $this->endpoint(['appointments.no-show', 'appointments.no_show', 'appointments.noshow', 'scheduling.appointments.no-show'], 'appointment'),
                 'reorder' => $this->endpoint(['opd.encounters.reorder'], 'encounter'),
                 'cancel' => $this->endpoint(['opd.encounters.cancel'], 'encounter'),
-                'walk_in' => '',
+                'walk_in' => route('opd.walk-ins.create', [], false),
                 'walk_in_store' => route('opd.walk-ins.store', [], false),
                 'patient_search' => $this->endpoint(['patients.search']),
                 'book_appointment' => $this->endpoint(['appointments.create', 'appointments.book', 'scheduling.appointments.create']),
@@ -110,9 +113,10 @@ class QueueController extends OpdController
             'generated_at' => fn () => $this->present->iso($this->clock->now()),
             'queue' => fn () => $this->doctorEntries($user),
             'polling_interval_seconds' => $this->clock->pollSeconds(),
+            'notice' => $request->session()->get('success'),
             'endpoints' => [
                 'call_in' => $this->endpoint(['opd.encounters.call-in'], 'encounter'),
-                'open' => $this->endpoint(['consultations.show', 'consultations.open', 'consultations.edit', 'consultations.create'], 'encounter'),
+                'open' => $this->endpoint(['consultations.open'], 'encounter'),
                 'poll' => route('opd.queue.poll', [], false),
             ],
         ]);

@@ -16,8 +16,9 @@ const props = defineProps<{
     <AppLayout :breadcrumbs="[{ title: props.title, href: props.href }]">
         <div class="p-4">
             <Heading :title="props.title" :description="props.description" />
-            <p class="text-sm text-muted-foreground">This dashboard is a placeholder. The working screens arrive in a later phase.</p>
-            <slot />
+            <slot>
+                <p class="text-sm text-muted-foreground">This dashboard is a placeholder. The working screens arrive in a later phase.</p>
+            </slot>
         </div>
     </AppLayout>
 </template>

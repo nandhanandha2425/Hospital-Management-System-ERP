@@ -10,6 +10,7 @@ type VisitOptions = NonNullable<Parameters<typeof router.post>[2]>;
 export function useAction() {
     const notice = ref<string | null>(null);
     const busy = ref(false);
+    const errors = ref<Record<string, string>>({});
 
     function post(url: string | undefined, data: Record<string, unknown>, label: string, local?: () => void, options: VisitOptions = {}) {
         if (!url) {
@@ -18,6 +19,7 @@ export function useAction() {
             return;
         }
         notice.value = null;
+        errors.value = {};
         router.post(url, data as any, {
             preserveScroll: true,
             preserveState: true,
@@ -29,6 +31,10 @@ export function useAction() {
             onFinish: (v) => {
                 busy.value = false;
                 options.onFinish?.(v);
+            },
+            onError: (errorsFromServer) => {
+                errors.value = errorsFromServer;
+                options.onError?.(errorsFromServer);
             },
         });
     }
@@ -42,5 +48,5 @@ export function useAction() {
         router.visit(url);
     }
 
-    return { notice, busy, post, visit };
+    return { notice, busy, errors, post, visit };
 }

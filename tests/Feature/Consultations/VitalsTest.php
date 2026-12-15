@@ -47,12 +47,12 @@ it('accepts the boundary values', function (array $data) {
     $vital = $this->service->record($this->w['encounter'], $data, $this->w['nurse']);
     expect($vital->exists)->toBeTrue();
 })->with([
-    'low bounds' => [['systolic' => 50, 'diastolic' => 30, 'pulse' => 20, 'temperature_c' => 30.0, 'weight_kg' => 1, 'height_cm' => 30, 'spo2' => 50]],
-    'high bounds' => [['systolic' => 260, 'diastolic' => 160, 'pulse' => 250, 'temperature_c' => 43.0, 'weight_kg' => 350, 'height_cm' => 250, 'spo2' => 100]],
+    'low bounds' => [['systolic' => 50, 'diastolic' => 30, 'pulse' => 20, 'temperature_c' => 30.0, 'weight_kg' => 0.3, 'height_cm' => 30, 'spo2' => 50]],
+    'high bounds' => [['systolic' => 260, 'diastolic' => 160, 'pulse' => 250, 'temperature_c' => 45.0, 'weight_kg' => 400, 'height_cm' => 250, 'spo2' => 100]],
     'a single field' => [['pulse' => 64]],
 ]);
 
-it('rejects values outside the adult ranges', function (array $data, string $field) {
+it('rejects values outside the supported ranges', function (array $data, string $field) {
     try {
         $this->service->record($this->w['encounter'], $data, $this->w['nurse']);
         $this->fail('Expected a validation error.');
@@ -69,9 +69,9 @@ it('rejects values outside the adult ranges', function (array $data, string $fie
     'pulse low' => [['pulse' => 19], 'pulse'],
     'pulse high' => [['pulse' => 251], 'pulse'],
     'temperature low' => [['temperature_c' => 29.9], 'temperature_c'],
-    'temperature high' => [['temperature_c' => 43.1], 'temperature_c'],
-    'weight low' => [['weight_kg' => 0.9], 'weight_kg'],
-    'weight high' => [['weight_kg' => 351], 'weight_kg'],
+    'temperature high' => [['temperature_c' => 45.1], 'temperature_c'],
+    'weight low' => [['weight_kg' => 0.29], 'weight_kg'],
+    'weight high' => [['weight_kg' => 400.01], 'weight_kg'],
     'height low' => [['height_cm' => 29], 'height_cm'],
     'height high' => [['height_cm' => 251], 'height_cm'],
     'spo2 low' => [['spo2' => 49], 'spo2'],

@@ -128,7 +128,7 @@ it('strips bound values from database exceptions before they are written', funct
     }
 
     $line = file_get_contents($this->logFile);
-    expect($line)->toContain('UNIQUE constraint failed')
+    expect($line)->toContain(DB::connection()->getDriverName() === 'mysql' ? 'Duplicate entry' : 'UNIQUE constraint failed')
         ->and($line)->not->toContain('Synthetic Person')
         ->and($line)->not->toContain('dup@example.test');
 });

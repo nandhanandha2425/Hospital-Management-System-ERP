@@ -13,6 +13,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->whereNumber('appointment')->middleware('can:appointments.checkin')->name('opd.checkin');
 
     Route::prefix('opd')->name('opd.')->group(function () {
+        Route::get('walk-in', [CheckInController::class, 'createWalkIn'])
+            ->middleware('can:appointments.checkin')->name('walk-ins.create');
         Route::post('walk-ins', [CheckInController::class, 'walkIn'])
             ->middleware('can:appointments.checkin')->name('walk-ins.store');
 

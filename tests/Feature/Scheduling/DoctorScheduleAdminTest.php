@@ -5,7 +5,7 @@ use App\Models\AuditLog;
 use App\Models\DoctorSchedule;
 use App\Services\Scheduling\SlotGenerator;
 use Carbon\CarbonImmutable;
-use Inertia\Inertia;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Scheduling\SchedulingFixtures as F;
 
 beforeEach(function () {
@@ -162,8 +162,8 @@ it('refuses to reactivate a window that now overlaps an active one', function ()
     $old = F::schedule($this->doctor, ['weekday' => 1, 'is_active' => false]);
     F::schedule($this->doctor, ['weekday' => 1]);
 
-    $this->actingAs($this->admin)->putJson("/admin/doctor-schedules/{$old->id}", windowBody(['is_active' => true, 'start_time' => '09:00:00' === '' ? '' : '10:00']))
-        ->assertStatus(422);
+    $this->actingAs($this->admin)->putJson("/admin/doctor-schedules/{$old->id}", windowBody(['is_active' => true, 'start_time' => '09:30']))
+        ->assertStatus(422)->assertJsonValidationErrors('start_time');
     expect($old->fresh()->is_active)->toBeFalse();
 });
 
@@ -192,10 +192,11 @@ it('lists only the admin\'s branch and 404s on another branch\'s schedule', func
 it('renders the schedule editor through Inertia', function () {
     $schedule = F::schedule($this->doctor);
 
-    $this->actingAs($this->admin)->get('/admin/doctor-schedules', ['X-Inertia' => 'true', 'X-Inertia-Version' => Inertia::getVersion()])
+    $this->actingAs($this->admin)->get('/admin/doctor-schedules')
         ->assertOk()
-        ->assertJsonPath('component', 'hms/admin/DoctorSchedules')
-        ->assertJsonPath('props.doctors.0.id', (string) $this->doctor->id)
-        ->assertJsonPath('props.schedules.0.id', (string) $schedule->id)
-        ->assertJsonPath('props.endpoints.store', url('/admin/doctor-schedules'));
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('hms/admin/DoctorSchedules')
+            ->where('doctors.0.id', (string) $this->doctor->id)
+            ->where('schedules.0.id', (string) $schedule->id)
+            ->where('endpoints.store', url('/admin/doctor-schedules')));
 });

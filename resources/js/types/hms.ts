@@ -103,8 +103,9 @@ export interface RegistrationDraft {
 
 export interface DuplicateMatch {
     patient: PatientSummary;
-    /** Which of the identity fields matched. The server decides a duplicate only on name + dob + sex. */
-    matched_on: Array<'name' | 'dob' | 'sex'>;
+    matched_on: Array<'name' | 'dob' | 'sex' | 'mobile' | 'similar_name' | 'similar_age'>;
+    tier?: 'hard' | 'possible';
+    source?: 'registration';
 }
 
 export interface IdTypeOption {
@@ -135,6 +136,9 @@ export interface PatientSearchProps {
     results: PatientSummary[];
     duplicate_match: DuplicateMatch | null;
     prefill: Partial<RegistrationDraft> | null; // e.g. old input after a validation failure
+    patient?: PatientSummary | null;
+    status?: string | null;
+    can_register?: boolean;
     guardian_relations: string[];
     id_types: IdTypeOption[];
     endpoints?: PatientSearchEndpoints;
@@ -174,12 +178,13 @@ export interface ReorderPayload {
 export interface OpdDeskEndpoints {
     /** POST {doctor_id}. Partial reload of appointments + queues (the doctor id is opaque, never a name). */
     select_doctor: string;
-    /** POST {appointment_id}. Creates the encounter and token. */
+    /** POST to the {appointment} template. Creates the encounter and token. */
     check_in: string;
-    /** POST {appointment_id}. */
+    /** POST to the {appointment} template. */
     mark_no_show: string;
-    /** POST ReorderPayload. */
+    /** POST to the {encounter} template with direction and reason. */
     reorder: string;
+    cancel?: string;
     /** Visit targets (Inertia visits). */
     walk_in: string;
     book_appointment: string;
@@ -193,6 +198,9 @@ export interface OpdDeskProps {
     appointments: AppointmentRow[];
     queues: DoctorQueue[];
     reorder_reasons: string[]; // suggestion chips, free text still allowed
+    polling_interval_seconds?: number;
+    notice?: string | null;
+    can?: { check_in: boolean; manage_queue: boolean; mark_no_show: boolean; book_appointment: boolean };
     endpoints?: OpdDeskEndpoints;
     breadcrumbs?: Array<{ title: string; href: string }>;
 }
@@ -202,9 +210,9 @@ export interface OpdDeskProps {
 /* ------------------------------------------------------------------ */
 
 export interface DoctorQueueEndpoints {
-    /** POST {encounter_id}. Marks the patient as called. */
+    /** POST to the {encounter} template to call the patient in. */
     call_in: string;
-    /** Visit target template: the page links to `open.replace('{encounter}', encounter_id)`. */
+    /** POST to the {encounter} template to open or resume a consultation. */
     open: string;
 }
 
@@ -213,6 +221,7 @@ export interface DoctorQueueProps {
     generated_at: string;
     queue: QueueEntry[]; // only this doctor's checked-in patients, ordered by position
     polling_interval_seconds?: number; // default 15, 0 disables polling
+    notice?: string | null;
     endpoints?: DoctorQueueEndpoints;
     breadcrumbs?: Array<{ title: string; href: string }>;
 }

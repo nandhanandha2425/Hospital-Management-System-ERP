@@ -36,7 +36,7 @@ export function usePolling(options: { intervalSeconds: () => number; only: strin
     function onVisibility() {
         if (document.hidden) {
             stop();
-        } else {
+        } else if (enabled.value) {
             refresh();
             start();
         }

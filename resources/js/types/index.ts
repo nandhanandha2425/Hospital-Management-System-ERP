@@ -20,7 +20,7 @@ export interface NavItem {
     isActive?: boolean;
 }
 
-export interface SharedData {
+export type SharedData = {
     name: string;
     quote: { message: string; author: string };
     auth: Auth;
@@ -31,7 +31,7 @@ export interface SharedData {
         defaults: Record<string, unknown>;
         routes: Record<string, string>;
     };
-}
+};
 
 export interface User {
     id: number;

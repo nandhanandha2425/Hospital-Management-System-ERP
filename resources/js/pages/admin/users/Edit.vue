@@ -37,7 +37,7 @@ const initial: UserFormData = {
             <UserForm
                 :initial="initial"
                 method="put"
-                :action="route('admin.users.update', user.id)"
+                :action="route('admin.users.update', { user: user.id })"
                 :roles="roles"
                 :bundles="bundles"
                 :branches="branches"

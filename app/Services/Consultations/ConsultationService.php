@@ -97,7 +97,7 @@ class ConsultationService
     {
         $this->assertOwner($consultation, $by, 'consultations.edit');
 
-        return DB::transaction(function () use ($consultation, $by, $data, $version) {
+        return DB::transaction(function () use ($consultation, $data, $version) {
             $locked = $this->lockDraft($consultation);
             $this->assertEncounterOpen($locked);
 

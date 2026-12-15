@@ -12,13 +12,13 @@ use App\Models\Appointment;
 use App\Models\Patient;
 use App\Models\User;
 use App\Policies\AppointmentPolicy;
+use App\Services\Patients\PatientPresenter;
 use App\Services\Rbac\BranchContext;
 use App\Services\Scheduling\AppointmentService;
 use App\Services\Scheduling\DoctorDirectory;
+use App\Services\Scheduling\SchedulingException;
 use App\Services\Scheduling\Slot;
 use App\Services\Scheduling\SlotGenerator;
-use App\Services\Scheduling\SchedulingException;
-use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -76,7 +76,10 @@ class AppointmentController extends Controller
     {
         Gate::authorize('create', Appointment::class);
 
-        return $this->page($request, SlotGenerator::localDay(now())->format('Y-m-d'), '', []);
+        $id = filter_var($request->query('patient_id'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $patient = $id ? Patient::query()->whereNull('merged_into_id')->find($id) : null;
+
+        return $this->page($request, SlotGenerator::localDay(now())->format('Y-m-d'), '', [], $patient);
     }
 
     /** GET /appointments/slots?doctor_id&date */
@@ -92,7 +95,17 @@ class AppointmentController extends Controller
             abort(403);
         }
 
-        if ($this->doctors->find($this->branches->branchIds($user), $doctorId) === null) {
+        $branchIds = $this->branches->branchIds($user);
+        if ($request->filled('patient_id')) {
+            $patient = Patient::query()->whereNull('merged_into_id')->find($request->integer('patient_id'));
+            if (! $patient) {
+                throw ValidationException::withMessages(['patient_id' => 'Select a patient registered at your branch.']);
+            }
+            $branchId = (int) $patient->branch_id;
+            $branchIds = [$branchId];
+        }
+
+        if ($this->doctors->find($branchIds, $doctorId) === null) {
             throw ValidationException::withMessages(['doctor_id' => 'Choose a doctor who works in this branch.']);
         }
 
@@ -175,6 +188,10 @@ class AppointmentController extends Controller
             return $this->schedulingFailure($request, $e);
         }
 
+        if (! $request->wantsJson() && $request->boolean('return_to_desk') && $request->user()->can('queue.view')) {
+            return redirect()->route('opd.desk')->with('status', 'Marked as no-show.');
+        }
+
         return $this->saved($request, $appointment, 'Marked as no-show');
     }
 
@@ -199,7 +216,7 @@ class AppointmentController extends Controller
     /**
      * @param  list<array<string, mixed>>  $appointments
      */
-    private function page(Request $request, string $date, string $doctorId, array $appointments): Response
+    private function page(Request $request, string $date, string $doctorId, array $appointments, ?Patient $patient = null): Response
     {
         $user = $request->user();
         $doctors = $this->doctors->list($this->branches->branchIds($user));
@@ -218,6 +235,7 @@ class AppointmentController extends Controller
             'doctor_id' => $doctorId,
             'doctors' => $doctors->map(fn (User $d) => DoctorDirectory::option($d))->values(),
             'appointments' => $appointments,
+            'patient' => $patient ? app(PatientPresenter::class)->searchItem($patient) : null,
             'no_show_grace_minutes' => AppointmentService::graceMinutes(),
             'status' => $request->session()->get('status'),
             'endpoints' => [

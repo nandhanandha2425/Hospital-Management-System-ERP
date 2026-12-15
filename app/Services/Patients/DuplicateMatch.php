@@ -48,11 +48,14 @@ final class DuplicateMatch
      */
     public function matchedOn(): array
     {
+        if ($this->isHard()) {
+            return ['name', 'dob', 'sex'];
+        }
+
         $fields = [];
         foreach ($this->reasons as $reason) {
             $fields = [...$fields, ...match ($reason) {
-                self::REASON_SAME_IDENTITY, self::REASON_SAME_DEDUP_KEY => ['name', 'dob', 'sex'],
-                self::REASON_SIMILAR_NAME_AGE => ['name', 'sex'],
+                self::REASON_SIMILAR_NAME_AGE => ['similar_name', 'sex', 'similar_age'],
                 self::REASON_SAME_NAME_MOBILE => ['name', 'mobile'],
                 default => [],
             }];

@@ -9,14 +9,18 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import HmsPage from '@/layouts/hms/HmsPage.vue';
+import type { SharedData } from '@/types';
 import type { DuplicateMatch, PatientSearchProps, PatientSummary, RegistrationPayload } from '@/types/hms';
-import { router, useForm } from '@inertiajs/vue3';
+import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { AlertTriangle, CheckCircle2, Search, UserPlus, Users } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 
 const props = defineProps<PatientSearchProps>();
 
 const { notice, busy, post } = useAction();
+const page = usePage<SharedData>();
+const can = (permission: string) => page.props.auth.permissions?.includes(permission);
+const visitData = computed(() => ({ patient_id: props.patient?.id }));
 
 /* ------------------------------ Search ------------------------------ */
 
@@ -45,12 +49,12 @@ function runSearch() {
     router.post(
         props.endpoints.search,
         { query: q.value.trim() },
-        { preserveState: true, preserveScroll: true, only: ['results', 'query', 'searched'] },
+        { preserveState: true, preserveScroll: true, preserveUrl: true, only: ['results', 'query', 'searched'] },
     );
 }
 
 function selectPatient(p: PatientSummary) {
-    post(props.endpoints?.select_patient, { patient_id: p.id }, 'Select patient');
+    post(props.endpoints?.select_patient, { patient_id: p.id }, 'Select patient', undefined, { preserveState: 'errors' });
 }
 
 /* --------------------------- Registration --------------------------- */
@@ -116,19 +120,28 @@ const resolution = ref<Resolution>(null);
 const overrideOpen = ref(false);
 
 const identityKey = computed(() => `${normalizeName(form.full_name)}|${form.sex}|${form.dob}`);
+const registrationKey = computed(() => `${identityKey.value}|${form.approx_age_years}|${form.mobile.trim()}`);
 const identityComplete = computed(() => normalizeName(form.full_name).length >= 3 && form.sex !== '' && form.dob !== '' && form.dob <= today);
 
-// The key the server last checked. A match prop is only trusted while the form still holds those identity values.
-const checkedKey = ref<string | null>(props.duplicate_match ? identityKey.value : null);
+const submittedKey = ref(registrationKey.value);
+const registrationMatch = ref<DuplicateMatch | null>(props.duplicate_match?.source === 'registration' ? props.duplicate_match : null);
+const liveMatch = ref<{ key: string; match: DuplicateMatch } | null>(null);
 let debounce: ReturnType<typeof setTimeout> | undefined;
 const checking = ref(false);
 
+watch(registrationKey, () => {
+    resolution.value = null;
+    registrationMatch.value = null;
+});
 watch(identityKey, (key) => {
     clearTimeout(debounce);
-    resolution.value = null;
-    if (!props.endpoints || !identityComplete.value) return;
+    liveMatch.value = null;
+    if (!props.endpoints || !identityComplete.value) {
+        checking.value = false;
+        return;
+    }
+    checking.value = true;
     debounce = setTimeout(() => {
-        checking.value = true;
         router.post(
             props.endpoints!.check_duplicate,
             { full_name: form.full_name.trim(), sex: form.sex, dob: form.dob },
@@ -136,20 +149,37 @@ watch(identityKey, (key) => {
                 only: ['duplicate_match'],
                 preserveState: true,
                 preserveScroll: true,
+                preserveUrl: true,
+                onSuccess: (response) => {
+                    const duplicate = response.props.duplicate_match as DuplicateMatch | null;
+                    if (identityKey.value === key && duplicate && duplicate.source !== 'registration') {
+                        liveMatch.value = { key, match: duplicate };
+                    }
+                },
                 onFinish: () => {
-                    checking.value = false;
-                    checkedKey.value = key;
+                    if (identityKey.value === key) checking.value = false;
                 },
             },
         );
     }, 500);
 });
+watch(
+    () => props.duplicate_match,
+    (duplicate) => {
+        if (duplicate?.source === 'registration' && submittedKey.value === registrationKey.value) {
+            registrationMatch.value = duplicate;
+            if (resolution.value?.kind === 'override') resolution.value = null;
+        }
+    },
+);
 onBeforeUnmount(() => clearTimeout(debounce));
 
 const match = computed<DuplicateMatch | null>(() => {
+    if (props.endpoints) {
+        return registrationMatch.value ?? (liveMatch.value?.key === identityKey.value ? liveMatch.value.match : null);
+    }
     const m = props.duplicate_match;
     if (!m || !identityComplete.value) return null;
-    if (props.endpoints) return checkedKey.value === identityKey.value ? m : null;
     // Preview mode: local comparison against the fixture.
     const p = m.patient;
     return normalizeName(p.full_name) === normalizeName(form.full_name) && p.sex === form.sex && p.dob === form.dob ? m : null;
@@ -168,12 +198,13 @@ const saveHelp = computed(() => {
 function useExisting() {
     if (!match.value) return;
     resolution.value = { kind: 'existing' };
-    post(props.endpoints?.select_patient, { patient_id: match.value.patient.id }, 'Use existing record');
+    selectPatient(match.value.patient);
 }
 
 function confirmOverride(reason: string) {
     if (!match.value) return;
     resolution.value = { kind: 'override', reason, patientId: match.value.patient.id };
+    form.clearErrors('full_name');
 }
 
 function save() {
@@ -191,12 +222,21 @@ function save() {
         notice.value = 'Preview only: "Save registration" has no backend endpoint yet, so nothing was saved.';
         return;
     }
+    submittedKey.value = registrationKey.value;
     form.transform((data): RegistrationPayload => {
         const base = { ...data, full_name: data.full_name.trim(), sex: data.sex };
         return r?.kind === 'override' ? { ...base, duplicate_override_reason: r.reason, duplicate_of_patient_id: r.patientId } : base;
-    }).post(props.endpoints.register, { preserveScroll: true });
+    }).post(props.endpoints.register, { preserveScroll: true, preserveState: 'errors' });
 }
 
+const matchLabels: Record<DuplicateMatch['matched_on'][number], string> = {
+    name: 'name',
+    dob: 'date of birth',
+    sex: 'gender',
+    mobile: 'mobile',
+    similar_name: 'similar name',
+    similar_age: 'similar age',
+};
 const fieldClass = 'h-10';
 </script>
 
@@ -205,9 +245,28 @@ const fieldClass = 'h-10';
         title="Patient search and registration"
         description="Search before registering. Shared mobile numbers are normal, so check name and date of birth."
         :breadcrumbs="breadcrumbs"
-        :notice="notice"
+        :notice="notice ?? status"
     >
-        <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+        <Card v-if="patient" aria-labelledby="selected-patient-heading">
+            <CardContent class="flex flex-wrap items-center justify-between gap-4 p-4">
+                <div class="grid gap-1">
+                    <h2 id="selected-patient-heading" class="text-sm font-medium text-muted-foreground">Selected patient</h2>
+                    <p class="text-lg font-semibold">
+                        {{ patient.full_name }} <span class="font-mono text-sm">{{ patient.uhid }}</span>
+                    </p>
+                    <p class="text-sm text-muted-foreground">{{ sexLabel[patient.sex] }} · {{ patient.age_label }} · {{ patient.mobile_masked }}</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <Button v-if="can('appointments.create')" as-child>
+                        <Link href="/appointments/create" :data="visitData">Book appointment</Link>
+                    </Button>
+                    <Button v-if="can('appointments.checkin')" as-child variant="outline">
+                        <Link href="/opd/walk-in" :data="visitData">Walk-in check-in</Link>
+                    </Button>
+                </div>
+            </CardContent>
+        </Card>
+        <div class="grid items-start gap-6" :class="can_register !== false ? 'lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]' : ''">
             <!-- Search column -->
             <section aria-labelledby="search-heading" class="grid gap-4">
                 <Card>
@@ -298,7 +357,7 @@ const fieldClass = 'h-10';
             </section>
 
             <!-- Registration column -->
-            <section aria-labelledby="register-heading">
+            <section v-if="can_register !== false" aria-labelledby="register-heading">
                 <Card>
                     <CardHeader class="pb-3">
                         <CardTitle id="register-heading" class="flex items-center gap-2 text-lg">
@@ -500,10 +559,11 @@ const fieldClass = 'h-10';
                                     <div class="grid flex-1 gap-3">
                                         <div>
                                             <h2 class="text-base font-bold">DUPLICATE WARNING: this patient may already be registered</h2>
-                                            <p class="text-sm">
+                                            <p v-if="match.tier !== 'possible'" class="text-sm">
                                                 An existing record has the same name, date of birth and gender. Saving is blocked until you choose
                                                 what to do.
                                             </p>
+                                            <p v-else class="text-sm">Review the similar record before continuing with registration.</p>
                                         </div>
                                         <dl
                                             class="grid grid-cols-2 gap-x-4 gap-y-1 rounded-md border border-red-300 bg-white/70 p-3 text-sm dark:border-red-800 dark:bg-black/30 sm:grid-cols-3"
@@ -534,11 +594,7 @@ const fieldClass = 'h-10';
                                             <div class="col-span-2">
                                                 <dt class="text-xs opacity-80">Matched on</dt>
                                                 <dd>
-                                                    {{
-                                                        match.matched_on
-                                                            .map((m) => ({ name: 'name', dob: 'date of birth', sex: 'gender' })[m])
-                                                            .join(', ')
-                                                    }}
+                                                    {{ match.matched_on.map((m) => matchLabels[m] ?? m).join(', ') }}
                                                 </dd>
                                             </div>
                                         </dl>
@@ -586,7 +642,7 @@ const fieldClass = 'h-10';
         <ReasonDialog
             v-model:open="overrideOpen"
             title="Confirm this is a different person"
-            description="You are about to create a second record with the same name, date of birth and gender as an existing patient. Explain why they are not the same person."
+            description="Explain how you confirmed that the matching record belongs to a different patient."
             confirm-label="Confirm and continue"
             reason-label="Override reason"
             :min-length="10"

@@ -6,10 +6,12 @@ use App\Models\AuditLog;
 use App\Models\Consultation;
 use App\Models\ConsultationAddendum;
 use App\Models\Encounter;
+use App\Models\Exceptions\ImmutableRecordException;
 use App\Models\Patient;
 use App\Services\Consultations\ConsultationConflict;
 use App\Services\Consultations\ConsultationService;
 use App\Services\Consultations\DraftConflict;
+use App\Services\Opd\EncounterStateMachine;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -199,7 +201,7 @@ it('does not sign when the encounter cannot be completed (all or nothing)', func
 
 it('calls a released (waiting) patient back in before completing on sign', function () {
     $consultation = openConsultation();
-    app(\App\Services\Opd\EncounterStateMachine::class)->release($this->w['encounter'], $this->w['doctor']);
+    app(EncounterStateMachine::class)->release($this->w['encounter'], $this->w['doctor']);
 
     $this->service->sign($consultation, $this->w['doctor'], draftFields());
 
@@ -216,10 +218,10 @@ it('is immutable after signing, even through the service or the model', function
         ->toThrow(ConsultationConflict::class);
 
     expect(fn () => $consultation->forceFill(['diagnosis' => 'Tampered'])->save())
-        ->toThrow(\App\Models\Exceptions\ImmutableRecordException::class);
+        ->toThrow(ImmutableRecordException::class);
     expect(fn () => $consultation->forceFill(['status' => ConsultationStatus::Draft])->save())
-        ->toThrow(\App\Models\Exceptions\ImmutableRecordException::class);
-    expect(fn () => $consultation->delete())->toThrow(\App\Models\Exceptions\ImmutableRecordException::class);
+        ->toThrow(ImmutableRecordException::class);
+    expect(fn () => $consultation->delete())->toThrow(ImmutableRecordException::class);
 
     expect($consultation->fresh()->diagnosis)->toBe(DIAGNOSIS_TEXT);
 });
@@ -234,8 +236,8 @@ it('adds addenda to a signed consultation, append-only, with author and time', f
         ->and($addendum->consultation_id)->toBe($signed->id);
 
     expect(fn () => $addendum->forceFill(['body' => 'edited'])->save())
-        ->toThrow(\App\Models\Exceptions\ImmutableRecordException::class);
-    expect(fn () => $addendum->delete())->toThrow(\App\Models\Exceptions\ImmutableRecordException::class);
+        ->toThrow(ImmutableRecordException::class);
+    expect(fn () => $addendum->delete())->toThrow(ImmutableRecordException::class);
 
     $this->service->addAddendum($signed, $this->w['doctor'], 'A second correction');
     expect(ConsultationAddendum::query()->count())->toBe(2)

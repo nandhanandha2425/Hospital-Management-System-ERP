@@ -1,9 +1,12 @@
 <?php
 
 use App\Models\Branch;
+use App\Models\Encounter;
+use App\Models\Patient;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoUsersSeeder;
+use Database\Seeders\Support\DemoStaff;
 use Illuminate\Support\Facades\Hash;
 
 it('seeds BR1, the roles and one synthetic user per role plus a senior lab tech', function () {
@@ -25,10 +28,16 @@ it('seeds BR1, the roles and one synthetic user per role plus a senior lab tech'
 
 it('is idempotent', function () {
     $this->seed(DatabaseSeeder::class);
+    $patients = Patient::query()->orderBy('id')->pluck('id')->all();
+    $encounters = Encounter::query()->orderBy('id')->pluck('id')->all();
     $this->seed(DatabaseSeeder::class);
 
-    expect(User::query()->count())->toBe(count(DemoUsersSeeder::USERS))
-        ->and(Branch::query()->count())->toBe(1);
+    expect(User::query()->count())->toBe(count(array_unique([...array_keys(DemoUsersSeeder::USERS), ...DemoStaff::DOCTOR_EMAILS])))
+        ->and(Branch::query()->count())->toBe(1)
+        ->and($patients)->not->toBeEmpty()
+        ->and($encounters)->not->toBeEmpty()
+        ->and(Patient::query()->orderBy('id')->pluck('id')->all())->toBe($patients)
+        ->and(Encounter::query()->orderBy('id')->pluck('id')->all())->toBe($encounters);
 });
 
 it('refuses to run in production', function (string $seeder) {

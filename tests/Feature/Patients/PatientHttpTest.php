@@ -7,6 +7,8 @@ use App\Models\AuditLog;
 use App\Models\Encounter;
 use App\Models\Patient;
 use App\Models\Vital;
+use App\Services\Patients\DuplicateDecision;
+use App\Services\Patients\PatientAge;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
@@ -68,8 +70,8 @@ it('returns the picker JSON contract with masked mobiles', function () {
                 'uhid' => $p->uhid,
                 'name' => 'Ramesh Sharma',
                 'gender' => 'male',
-                'age' => App\Services\Patients\PatientAge::fromDob('1985-04-12'),
-                'age_label' => App\Services\Patients\PatientAge::fromDob('1985-04-12').' y',
+                'age' => PatientAge::fromDob('1985-04-12'),
+                'age_label' => PatientAge::fromDob('1985-04-12').' y',
                 'dob' => '1985-04-12',
                 'mobile_masked' => '98XXXX0142',
             ]],
@@ -244,7 +246,7 @@ it('updates with changed field names audited and re-checks duplicates', function
 
 it('merges a duplicate into the survivor, moving appointments, encounters and vitals', function () {
     $survivor = registerAs($this->reception);
-    $loser = registerAs($this->reception, ['mobile' => '9000055555'], App\Services\Patients\DuplicateDecision::override('Registered again by mistake', $survivor->id));
+    $loser = registerAs($this->reception, ['mobile' => '9000055555'], DuplicateDecision::override('Registered again by mistake', $survivor->id));
     $branch = ['branch_id' => $survivor->branch_id];
 
     $appointment = Appointment::factory()->create([...$branch, 'patient_id' => $loser->id]);
@@ -271,7 +273,7 @@ it('merges a duplicate into the survivor, moving appointments, encounters and vi
     $log = AuditLog::query()->where('action', 'patient.merged')->sole();
     expect($log->entity_id)->toBe((string) $loser->id)
         ->and($log->reason)->toBe('Same person registered twice')
-        ->and($log->metadata)->toBe(['survivor_id' => $survivor->id, 'appointments_moved' => 1, 'encounters_moved' => 1, 'vitals_moved' => 1]);
+        ->and($log->metadata)->toEqual(['survivor_id' => $survivor->id, 'appointments_moved' => 1, 'encounters_moved' => 1, 'vitals_moved' => 1]);
 
     // Merging an already-merged record is refused; editing it too.
     $this->actingAs($admin)->postJson("/patients/{$loser->id}/merge", ['survivor_id' => $survivor->id, 'reason' => 'Same person registered twice'])

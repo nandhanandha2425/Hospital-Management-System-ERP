@@ -23,10 +23,10 @@ export interface ManagedUser {
     branches: { id: number; code: string }[];
 }
 
-export interface UserFormData {
+export type UserFormData = {
     name: string;
     email: string;
     staff_id: string;
     roles: string[];
     branches: number[];
-}
+};

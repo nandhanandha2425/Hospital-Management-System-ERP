@@ -11,10 +11,9 @@ use Carbon\CarbonInterface;
  *
  * The database stores UTC (config app.timezone). The OPD "day" (token resets,
  * "today's" appointments, check-in windows) is the hospital's local day:
- * config `hms.timezone` when set, otherwise config `app.timezone`.
+ * config `hms.timezone` when set, otherwise config `hms.hospital_timezone`.
  *
  * Tunables (all optional; defaults shown) live under `config('hms.*')`:
- *   hms.timezone                  null (falls back to app.timezone)
  *   hms.checkin_early_minutes     60   check-in allowed this long before slot start
  *   hms.queue_grace_minutes       15   late arrivals beyond this are ordered by arrival time
  *   hms.queue_poll_seconds        15   default polling interval for queue screens (0 disables)
@@ -23,7 +22,7 @@ final class OpdClock
 {
     public function timezone(): string
     {
-        $tz = config('hms.timezone') ?: config('app.timezone');
+        $tz = config('hms.timezone') ?: config('hms.hospital_timezone') ?: config('app.timezone');
 
         return is_string($tz) && $tz !== '' ? $tz : 'UTC';
     }

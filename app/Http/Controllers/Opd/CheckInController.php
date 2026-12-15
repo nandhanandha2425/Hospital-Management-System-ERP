@@ -9,12 +9,16 @@ use App\Models\Patient;
 use App\Services\Opd\CheckInService;
 use App\Services\Opd\DoctorDirectory;
 use App\Services\Opd\OpdActionRejected;
+use App\Services\Opd\QueuePresenter;
 use App\Services\Opd\TokenService;
+use App\Services\Patients\PatientPresenter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
 
 /**
  * POST /appointments/{appointment}/check-in  (appointments.checkin)
@@ -26,6 +30,22 @@ use Illuminate\Validation\ValidationException;
 class CheckInController extends OpdController
 {
     public function __construct(private readonly CheckInService $checkIn) {}
+
+    public function createWalkIn(Request $request, DoctorDirectory $doctors, QueuePresenter $queue, PatientPresenter $patients): Response
+    {
+        $id = filter_var($request->query('patient_id'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $patient = $id ? Patient::query()->whereNull('merged_into_id')->find($id) : null;
+
+        return Inertia::render('hms/reception/WalkIn', [
+            'patient' => $patient ? $patients->searchItem($patient) : null,
+            'doctors' => $doctors->atBranches($this->user($request)->branchIds())->map($queue->doctor(...))->values(),
+            'endpoints' => [
+                'patient_search' => route('patients.search', absolute: false),
+                'store' => route('opd.walk-ins.store', absolute: false),
+                'desk' => route('opd.desk', absolute: false),
+            ],
+        ]);
+    }
 
     public function store(Request $request, Appointment $appointment): JsonResponse|RedirectResponse
     {
@@ -42,7 +62,7 @@ class CheckInController extends OpdController
 
     public function walkIn(WalkInRequest $request, DoctorDirectory $doctors): JsonResponse|RedirectResponse
     {
-        $patient = Patient::query()->find($request->integer('patient_id'));
+        $patient = Patient::query()->whereNull('merged_into_id')->find($request->integer('patient_id'));
         if ($patient === null) {
             throw ValidationException::withMessages(['patient_id' => 'Select a patient registered at your branch.']);
         }
@@ -59,17 +79,26 @@ class CheckInController extends OpdController
             throw $this->rejected($e);
         }
 
-        return $this->respond($request, $encounter, 201);
+        if ($request->expectsJson() && ! $request->header('X-Inertia')) {
+            return $this->respond($request, $encounter, 201);
+        }
+
+        return redirect()->route('opd.desk')->with('success', $this->checkInMessage($encounter));
     }
 
     private function respond(Request $request, Encounter $encounter, int $status = 200): JsonResponse|RedirectResponse
     {
         $token = TokenService::label($encounter->token_no);
 
-        return $this->done($request, "Checked in. Token {$token}.", [
+        return $this->done($request, $this->checkInMessage($encounter), [
             'encounter_id' => (string) $encounter->getKey(),
             'token' => $token,
             'status' => $encounter->status->value,
         ], $status);
+    }
+
+    private function checkInMessage(Encounter $encounter): string
+    {
+        return 'Checked in. Token '.TokenService::label($encounter->token_no).'.';
     }
 }

@@ -6,6 +6,7 @@ use App\Models\Branch;
 use App\Models\DoctorSchedule;
 use App\Models\Patient;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 
 /**
@@ -75,6 +76,6 @@ final class SchedulingFixtures
     /** The UTC instant of a wall-clock time (IST) on DAY, as "Y-m-d\TH:i:s\Z". */
     public static function at(string $time, string $day = self::DAY): string
     {
-        return \Carbon\CarbonImmutable::parse("{$day} {$time}:00", 'Asia/Kolkata')->utc()->format('Y-m-d\TH:i:s\Z');
+        return CarbonImmutable::parse("{$day} {$time}:00", 'Asia/Kolkata')->utc()->format('Y-m-d\TH:i:s\Z');
     }
 }

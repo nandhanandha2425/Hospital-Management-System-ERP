@@ -3,6 +3,7 @@
 use App\Services\Audit\AuditChainVerifier;
 use App\Services\Audit\AuditLogger;
 use Illuminate\Database\Query\Grammars\MySqlGrammar;
+use Illuminate\Database\Query\Grammars\SQLiteGrammar;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -74,13 +75,11 @@ it('serialises writers from separate connections on the chain-head lock', functi
 });
 
 it('uses a locking read of the chain head on MySQL', function () {
-    $sql = DB::connection()->table('audit_chain_heads')->where('id', 1)->lockForUpdate()->toSql();
-    $grammar = new MySqlGrammar(DB::connection());
-
-    $mysqlSql = $grammar->compileSelect(
-        DB::connection()->table('audit_chain_heads')->where('id', 1)->lockForUpdate()
-    );
+    $connection = DB::connection();
+    $query = $connection->table('audit_chain_heads')->where('id', 1)->lockForUpdate();
+    $mysqlSql = (new MySqlGrammar($connection))->compileSelect($query);
+    $sqliteSql = (new SQLiteGrammar($connection))->compileSelect($query);
 
     expect($mysqlSql)->toEndWith('for update')
-        ->and($sql)->not->toContain('for update'); // SQLite ignores it; the head UPDATE takes the lock there.
+        ->and($sqliteSql)->not->toContain('for update'); // The head UPDATE takes the lock on SQLite.
 });

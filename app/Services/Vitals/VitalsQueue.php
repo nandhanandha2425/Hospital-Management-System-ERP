@@ -7,6 +7,7 @@ use App\Models\Encounter;
 use App\Models\User;
 use App\Models\Vital;
 use App\Services\Consultations\ClinicalPresenter;
+use App\Services\Opd\OpdClock;
 
 /**
  * The nurse's list: today's WAITING encounters in the user's branches.
@@ -16,13 +17,15 @@ use App\Services\Consultations\ClinicalPresenter;
  */
 class VitalsQueue
 {
+    public function __construct(private readonly OpdClock $clock) {}
+
     /** @return list<array<string, mixed>> */
     public function entriesFor(User $viewer): array
     {
         $encounters = Encounter::query()
             ->with(['patient', 'doctor'])
             ->where('status', EncounterStatus::Waiting->value)
-            ->whereDate('token_date', now()->toDateString())
+            ->whereDate('token_date', $this->clock->today())
             ->orderBy('checked_in_at')
             ->orderBy('id')
             ->get();

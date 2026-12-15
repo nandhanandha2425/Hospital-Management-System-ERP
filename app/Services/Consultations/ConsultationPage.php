@@ -62,7 +62,7 @@ class ConsultationPage
                 'save_draft' => route('consultations.draft', $consultation, false),
                 'sign' => route('consultations.sign', $consultation, false),
                 'add_addendum' => route('consultations.addenda.store', $consultation, false),
-                'queue' => route('dashboard.doctor', absolute: false),
+                'queue' => route($viewer->hasRole('doctor') ? 'opd.queue' : 'vitals.queue', absolute: false),
             ],
         ];
     }

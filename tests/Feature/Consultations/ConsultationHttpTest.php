@@ -10,6 +10,7 @@ use App\Models\Patient;
 use App\Models\User;
 use App\Models\Vital;
 use App\Services\Consultations\ConsultationService;
+use App\Services\Vitals\VitalsService;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -89,7 +90,7 @@ it('redirects guests to login on every consultation route', function () {
 
 it('shows the consultation page to the owning doctor with vitals and who entered them', function () {
     $this->actingAs($this->w['nurse']);
-    app(\App\Services\Vitals\VitalsService::class)->record($this->w['encounter'], validVitals(), $this->w['nurse']);
+    app(VitalsService::class)->record($this->w['encounter'], validVitals(), $this->w['nurse']);
     $c = startedConsultation();
 
     $this->actingAs($this->w['doctor'])
@@ -408,7 +409,7 @@ it('returns 404 for a patient in another branch', function () {
 
 it('shows only current (non-superseded) vitals to the doctor', function () {
     $this->actingAs($this->w['nurse']);
-    $service = app(\App\Services\Vitals\VitalsService::class);
+    $service = app(VitalsService::class);
     $first = $service->record($this->w['encounter'], validVitals(), $this->w['nurse']);
     $this->travel(20)->minutes();
     $service->correct($first, validVitals(['pulse' => 99]), $this->w['nurse']);

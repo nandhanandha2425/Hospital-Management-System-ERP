@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use App\Models\Patient;
+use App\Policies\PatientPolicy;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -19,6 +22,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        \Illuminate\Support\Facades\Gate::policy(\App\Models\Patient::class, \App\Policies\PatientPolicy::class);
+        Gate::policy(Patient::class, PatientPolicy::class);
     }
 }

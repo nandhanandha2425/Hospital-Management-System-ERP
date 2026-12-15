@@ -118,7 +118,7 @@ class QueueService
         $reason = $this->requireReason($reason);
         $this->assertMayManage($by, $encounter);
 
-        return DB::transaction(function () use ($encounter, $reason, $by, $priority, $position) {
+        return DB::transaction(function () use ($encounter, $reason, $priority, $position) {
             $this->tokens->lockCounter((int) $encounter->doctor_id, $this->clock->dateKey($encounter->token_date->toDateString()), (int) $encounter->branch_id);
 
             $waiting = $this->forDoctor((int) $encounter->doctor_id, $encounter->token_date->toDateString())

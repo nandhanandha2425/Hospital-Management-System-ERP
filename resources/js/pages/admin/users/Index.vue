@@ -19,11 +19,11 @@ const errors = computed(() => page.props.errors as Record<string, string>);
 
 const deactivate = (user: ManagedUser) => {
     if (confirm(`Deactivate ${user.name}? They will be signed out immediately.`)) {
-        router.post(route('admin.users.deactivate', user.id), {}, { preserveScroll: true });
+        router.post(route('admin.users.deactivate', { user: user.id }), {}, { preserveScroll: true });
     }
 };
 
-const reactivate = (user: ManagedUser) => router.post(route('admin.users.reactivate', user.id), {}, { preserveScroll: true });
+const reactivate = (user: ManagedUser) => router.post(route('admin.users.reactivate', { user: user.id }), {}, { preserveScroll: true });
 </script>
 
 <template>
@@ -64,7 +64,7 @@ const reactivate = (user: ManagedUser) => router.post(route('admin.users.reactiv
                             <td class="px-3 py-2">{{ user.is_active ? 'Active' : 'Deactivated' }}</td>
                             <td class="space-x-2 whitespace-nowrap px-3 py-2 text-right">
                                 <Button as-child variant="outline" size="sm">
-                                    <Link :href="route('admin.users.edit', user.id)">Edit</Link>
+                                    <Link :href="route('admin.users.edit', { user: user.id })">Edit</Link>
                                 </Button>
                                 <Button v-if="user.is_active" variant="destructive" size="sm" @click="deactivate(user)">Deactivate</Button>
                                 <Button v-else variant="secondary" size="sm" @click="reactivate(user)">Reactivate</Button>

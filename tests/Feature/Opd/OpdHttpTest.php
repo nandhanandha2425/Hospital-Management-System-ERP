@@ -6,6 +6,7 @@ use App\Models\Appointment;
 use App\Models\AuditLog;
 use App\Models\Encounter;
 use App\Models\Patient;
+use App\Services\Opd\QueueService;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Opd\OpdFixtures;
 
@@ -176,7 +177,7 @@ it('requires a reason to reorder or cancel over HTTP', function () {
         ->assertUnprocessable()->assertJsonValidationErrors('reason');
 
     $this->actingAs($this->reception)->postJson(route('opd.encounters.reorder', $second), ['direction' => 'up', 'reason' => 'Elderly patient'])->assertOk();
-    expect(app(\App\Services\Opd\QueueService::class)->forDoctor($this->doctor, '2026-12-15')->first()->id)->toBe($second->id);
+    expect(app(QueueService::class)->forDoctor($this->doctor, '2026-12-15')->first()->id)->toBe($second->id);
 });
 
 /* ------------------------------- polling ------------------------------ */
@@ -214,7 +215,7 @@ it('returns only minimal, non-clinical fields when polling', function () {
 /* -------------------------------- audit ------------------------------- */
 
 it('writes audit rows with ids only, never names or mobiles', function () {
-    $appointment = $this->appointmentAt('10:15');
+    $appointment = $this->appointmentAt('09:45');
     $walkInPatient = $this->patient();
     $this->actingAs($this->reception)->postJson(route('opd.checkin', $appointment))->assertOk();
     $this->actingAs($this->reception)->postJson(route('opd.walk-ins.store'), ['patient_id' => $walkInPatient->id, 'doctor_id' => $this->doctor->id])->assertCreated();
@@ -222,7 +223,7 @@ it('writes audit rows with ids only, never names or mobiles', function () {
     $this->actingAs($this->reception)->postJson(route('opd.encounters.reorder', $walkIn), ['direction' => 'up', 'reason' => 'Elderly patient'])->assertOk();
     $this->actingAs($this->reception)->get(route('opd.desk'))->assertOk();
 
-    $rows = AuditLog::query()->whereIn('action', ['opd.checked_in', 'queue.reordered', 'opd.desk.viewed'])->get();
+    $rows = AuditLog::query()->whereIn('action', ['opd.checked_in', 'queue.reordered', 'opd.desk.viewed'])->orderBy('id')->get();
     expect($rows->pluck('action')->sort()->values()->all())->toBe(['opd.checked_in', 'opd.checked_in', 'opd.desk.viewed', 'queue.reordered']);
 
     $dump = $rows->map(fn (AuditLog $r) => json_encode($r->getAttributes()))->implode("\n");
@@ -231,7 +232,7 @@ it('writes audit rows with ids only, never names or mobiles', function () {
     }
 
     $checkIn = $rows->firstWhere('action', 'opd.checked_in');
-    expect(json_decode($checkIn->metadata, true))->toMatchArray([
+    expect($checkIn->metadata)->toMatchArray([
         'source' => 'appointment',
         'appointment_id' => $appointment->id,
         'patient_id' => $appointment->patient_id,
@@ -243,7 +244,7 @@ it('writes audit rows with ids only, never names or mobiles', function () {
 /* -------------------------------- pages ------------------------------- */
 
 it('renders the OPD desk with appointments, queues, waits and endpoints', function () {
-    $booked = $this->appointmentAt('09:30'); // overdue: slot + 15 min grace has passed
+    $booked = $this->appointmentAt('09:15'); // Slot end plus the 30-minute no-show grace.
     $later = $this->appointmentAt('11:00');
     $this->actingAs($this->reception)->postJson(route('opd.checkin', $later))->assertOk();
 

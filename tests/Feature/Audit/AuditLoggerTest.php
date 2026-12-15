@@ -33,7 +33,13 @@ it('records an entry with all row fields and links it to the genesis hash', func
 
     $raw = DB::table('audit_logs')->find($log->id);
     expect($raw->occurred_at)->toMatch('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{6}$/')
-        ->and($raw->metadata)->toBe('{"fields":["first_name","dob"],"matched_patient_id":42}');
+        ->and(json_decode($raw->metadata, true, flags: JSON_THROW_ON_ERROR))->toEqual(['fields' => ['first_name', 'dob'], 'matched_patient_id' => 42]);
+});
+
+it('accepts a SHA-256 identifier hash containing a run of digits', function () {
+    $hash = str_repeat('a', 52).'612345678901';
+
+    expect(audit('auth.login_failed', metadata: ['email_hash' => $hash])->metadata)->toBe(['email_hash' => $hash]);
 });
 
 it('chains each entry to the previous hash and advances the head', function () {

@@ -25,8 +25,8 @@ final class VitalsValidator
             'systolic' => ['nullable', 'integer', 'between:50,260'],
             'diastolic' => ['nullable', 'integer', 'between:30,160'],
             'pulse' => ['nullable', 'integer', 'between:20,250'],
-            'temperature_c' => ['nullable', 'numeric', 'between:30,43', 'decimal:0,1'],
-            'weight_kg' => ['nullable', 'numeric', 'between:1,350', 'decimal:0,2'],
+            'temperature_c' => ['nullable', 'numeric', 'between:30,45', 'decimal:0,1'],
+            'weight_kg' => ['nullable', 'numeric', 'between:0.3,400', 'decimal:0,2'],
             'height_cm' => ['nullable', 'numeric', 'between:30,250', 'decimal:0,1'],
             'spo2' => ['nullable', 'integer', 'between:50,100'],
         ];

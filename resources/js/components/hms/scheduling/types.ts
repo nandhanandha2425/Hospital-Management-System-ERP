@@ -46,6 +46,7 @@ export interface BookAppointmentProps {
     doctor_id: string;
     doctors: DoctorOption[];
     appointments: AppointmentRow[];
+    patient?: PatientOption | null;
     no_show_grace_minutes: number;
     status?: string | null;
     endpoints: {
