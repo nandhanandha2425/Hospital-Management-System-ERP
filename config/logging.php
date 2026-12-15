@@ -1,5 +1,6 @@
 <?php
 
+use App\Logging\UseRedaction;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
@@ -54,12 +55,14 @@ return [
 
         'stack' => [
             'driver' => 'stack',
+            'tap' => [UseRedaction::class], // scrub PII, see docs/audit-and-logging.md
             'channels' => explode(',', env('LOG_STACK', 'single')),
             'ignore_exceptions' => false,
         ],
 
         'single' => [
             'driver' => 'single',
+            'tap' => [UseRedaction::class], // scrub PII, see docs/audit-and-logging.md
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
             'replace_placeholders' => true,
@@ -67,6 +70,7 @@ return [
 
         'daily' => [
             'driver' => 'daily',
+            'tap' => [UseRedaction::class], // scrub PII, see docs/audit-and-logging.md
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
             'days' => env('LOG_DAILY_DAYS', 14),
@@ -75,6 +79,7 @@ return [
 
         'slack' => [
             'driver' => 'slack',
+            'tap' => [UseRedaction::class], // scrub PII, see docs/audit-and-logging.md
             'url' => env('LOG_SLACK_WEBHOOK_URL'),
             'username' => env('LOG_SLACK_USERNAME', 'Laravel Log'),
             'emoji' => env('LOG_SLACK_EMOJI', ':boom:'),
@@ -84,6 +89,7 @@ return [
 
         'papertrail' => [
             'driver' => 'monolog',
+            'tap' => [UseRedaction::class], // scrub PII, see docs/audit-and-logging.md
             'level' => env('LOG_LEVEL', 'debug'),
             'handler' => env('LOG_PAPERTRAIL_HANDLER', SyslogUdpHandler::class),
             'handler_with' => [
@@ -96,6 +102,7 @@ return [
 
         'stderr' => [
             'driver' => 'monolog',
+            'tap' => [UseRedaction::class], // scrub PII, see docs/audit-and-logging.md
             'level' => env('LOG_LEVEL', 'debug'),
             'handler' => StreamHandler::class,
             'formatter' => env('LOG_STDERR_FORMATTER'),
@@ -107,6 +114,7 @@ return [
 
         'syslog' => [
             'driver' => 'syslog',
+            'tap' => [UseRedaction::class], // scrub PII, see docs/audit-and-logging.md
             'level' => env('LOG_LEVEL', 'debug'),
             'facility' => env('LOG_SYSLOG_FACILITY', LOG_USER),
             'replace_placeholders' => true,
@@ -114,12 +122,14 @@ return [
 
         'errorlog' => [
             'driver' => 'errorlog',
+            'tap' => [UseRedaction::class], // scrub PII, see docs/audit-and-logging.md
             'level' => env('LOG_LEVEL', 'debug'),
             'replace_placeholders' => true,
         ],
 
         'null' => [
             'driver' => 'monolog',
+            'tap' => [UseRedaction::class], // scrub PII, see docs/audit-and-logging.md
             'handler' => NullHandler::class,
         ],
 
