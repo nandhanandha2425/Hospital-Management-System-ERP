@@ -1,4 +1,4 @@
-name: linter
+name: lint
 
 on:
   push:
@@ -11,35 +11,50 @@ on:
       - main
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: lint-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  quality:
+  lint:
+    name: Pint, ESLint, Prettier (check only)
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+    timeout-minutes: 15
 
-      - name: Setup PHP
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.3
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'
+          php-version: '8.3'
+          tools: composer:v2
 
-      - name: Install Dependencies
-        run: |
-          composer install -q --no-ansi --no-interaction --no-scripts --no-progress --prefer-dist
-          npm install
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
 
-      - name: Run Pint
-        run: vendor/bin/pint
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress --no-scripts
 
-      - name: Format Frontend
-        run: npm run format
+      - name: Install Node dependencies
+        run: npm ci
 
-      - name: Lint Frontend
-        run: npm run lint
+      # --test never writes files. The scaffold's version ran Pint and Prettier
+      # in write mode and had contents: write, so CI could silently change code.
+      - name: Pint (test mode)
+        run: ./vendor/bin/pint --test
 
-      # - name: Commit Changes
-      #   uses: stefanzweifel/git-auto-commit-action@v5
-      #   with:
-      #     commit_message: fix code style
-      #     commit_options: '--no-verify'
+      # package.json's "lint" script is `eslint . --fix`, which rewrites files.
+      # CI calls ESLint directly without --fix so that violations fail the build.
+      - name: ESLint (no autofix)
+        run: npx eslint .
+
+      # "format:check" exists in package.json (prettier --check resources/).
+      - name: Prettier (check)
+        run: npm run format:check
