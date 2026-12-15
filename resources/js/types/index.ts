@@ -2,6 +2,10 @@ import type { LucideIcon } from 'lucide-vue-next';
 
 export interface Auth {
     user: User;
+    /** Held role and bundle names. Cosmetic: the server enforces access. */
+    roles: string[];
+    /** Effective `module.action` permissions. Cosmetic: the server enforces access. */
+    permissions: string[];
 }
 
 export interface BreadcrumbItem {
