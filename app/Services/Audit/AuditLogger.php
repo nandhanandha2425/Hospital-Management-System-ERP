@@ -122,15 +122,18 @@ class AuditLogger
         $now = CarbonImmutable::now('UTC')->format('Y-m-d H:i:s.u');
 
         // 1. Take the write lock (portable: works where FOR UPDATE is a no-op, i.e. SQLite).
-        $locked = $db->table('audit_chain_heads')->where('id', self::HEAD_ID)->update(['updated_at' => $now]);
-
-        if ($locked === 0) {
-            $this->initialiseHead($db);
-            $db->table('audit_chain_heads')->where('id', self::HEAD_ID)->update(['updated_at' => $now]);
-        }
+        //    Do NOT trust the affected-row count: MySQL reports 0 for an UPDATE that
+        //    leaves the value unchanged (same microsecond), which is not "row missing".
+        $db->table('audit_chain_heads')->where('id', self::HEAD_ID)->update(['updated_at' => $now]);
 
         // 2. Locking read of the current tip.
         $head = $db->table('audit_chain_heads')->where('id', self::HEAD_ID)->lockForUpdate()->first();
+
+        if ($head === null) {
+            $this->initialiseHead($db);
+            $db->table('audit_chain_heads')->where('id', self::HEAD_ID)->update(['updated_at' => $now]);
+            $head = $db->table('audit_chain_heads')->where('id', self::HEAD_ID)->lockForUpdate()->first();
+        }
 
         if ($head === null) {
             throw new RuntimeException('Audit chain head row is missing.');
