@@ -31,3 +31,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('{user}/reactivate', [UserController::class, 'reactivate'])->whereNumber('user')->name('reactivate');
     });
 });
+
+// Phase 1 module route files (each is owned by a single workstream).
+foreach (['patients', 'scheduling', 'opd', 'consultations'] as $module) {
+    require __DIR__."/{$module}.php";
+}

@@ -101,7 +101,7 @@ return [
             'permissions' => [
                 'patients.view', 'patients.create', 'patients.edit',
                 'appointments.view', 'appointments.create', 'appointments.edit', 'appointments.cancel', 'appointments.checkin',
-                'queue.view',
+                'queue.view', 'queue.manage',
                 'vitals.view', 'vitals.create', 'vitals.edit',
             ],
         ],
