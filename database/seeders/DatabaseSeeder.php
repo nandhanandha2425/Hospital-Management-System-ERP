@@ -22,6 +22,7 @@ class DatabaseSeeder extends Seeder
             RolesAndPermissionsSeeder::class,
             BranchSeeder::class,
             DemoUsersSeeder::class,
+            Phase1DemoSeeder::class, // synthetic demo data; no-op once demo patients exist
         ]);
     }
 }
