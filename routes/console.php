@@ -11,3 +11,6 @@ Artisan::command('inspire', function () {
 // Audit trail (docs/audit-and-logging.md): verify the hash chain, then export yesterday (UTC) for off-site copy.
 Schedule::command('audit:verify')->dailyAt('01:30');
 Schedule::command('audit:export')->dailyAt('01:45');
+
+// Scheduling: mark booked appointments no-show after slot end + grace (config hms.no_show_grace_minutes).
+Schedule::command('appointments:mark-no-shows')->everyFifteenMinutes()->withoutOverlapping();
