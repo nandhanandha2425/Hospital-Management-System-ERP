@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import AllergyBadge from '@/components/hms/AllergyBadge.vue';
+import AllergyNote from '@/components/hms/consultation/AllergyNote.vue';
+import type { ConsultationPageProps } from '@/components/hms/consultation/types';
+import { useDraftAutosave } from '@/components/hms/consultation/useDraftAutosave';
 import { formatDate, formatTime, sexLabel } from '@/components/hms/format';
 import FormField from '@/components/hms/FormField.vue';
 import StatusPill from '@/components/hms/StatusPill.vue';
@@ -11,12 +13,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import HmsPage from '@/layouts/hms/HmsPage.vue';
-import type { ConsultationDraftPayload, ConsultationProps, NoteAddendum, VitalsRecord } from '@/types/hms';
-import { router } from '@inertiajs/vue3';
+import type { NoteAddendum, VitalsRecord } from '@/types/hms';
 import { AlertTriangle, ArrowLeft, CheckCircle2, CircleDashed, FlaskConical, Lock, PenLine, Pill } from 'lucide-vue-next';
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 
-const props = defineProps<ConsultationProps>();
+const props = defineProps<ConsultationPageProps>();
 
 const { notice, post, visit } = useAction();
 
@@ -44,62 +45,23 @@ watch(
     },
 );
 
-const payload = (): ConsultationDraftPayload => ({ encounter_id: props.encounter.id, ...fields });
+/** Read-only for viewers who may not edit (nurses) and once signed. Preview mode (no `abilities`) allows everything. */
+const readOnly = computed(() => signed.value || props.abilities?.edit === false);
+const canSign = computed(() => !signed.value && (props.abilities?.sign ?? true));
+const canAddendum = computed(() => signed.value && (props.abilities?.add_addendum ?? true));
 
 /* ----------------------------- Autosave ------------------------------ */
 
-type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
-const saveState = ref<SaveState>('idle');
-const savedAt = ref<string | null>(props.note.draft_saved_at);
-let timer: ReturnType<typeof setTimeout> | undefined;
-let previewTimer: ReturnType<typeof setTimeout> | undefined;
-
-function saveDraft() {
-    clearTimeout(timer);
-    if (signed.value) return;
-    saveState.value = 'saving';
-    if (!props.endpoints) {
-        previewTimer = setTimeout(() => {
-            savedAt.value = new Date().toISOString();
-            saveState.value = 'saved';
-        }, 400);
-        return;
-    }
-    router.put(props.endpoints.save_draft, payload() as any, {
-        preserveScroll: true,
-        preserveState: true,
-        only: ['note'],
-        onSuccess: () => {
-            savedAt.value = new Date().toISOString();
-            saveState.value = 'saved';
-        },
-        onError: () => (saveState.value = 'error'),
-    });
-}
-
-watch(fields, () => {
-    if (signed.value) return;
-    saveState.value = 'dirty';
-    clearTimeout(timer);
-    timer = setTimeout(saveDraft, 1500);
+const autosave = useDraftAutosave({
+    url: () => props.endpoints?.save_draft,
+    fields,
+    initialVersion: props.note.version ?? null,
+    initialSavedAt: props.note.draft_saved_at,
+    locked: () => readOnly.value,
 });
-onBeforeUnmount(() => {
-    clearTimeout(timer);
-    clearTimeout(previewTimer);
-});
-
-const saveText = computed(() => {
-    switch (saveState.value) {
-        case 'dirty':
-            return 'Unsaved changes: draft will save automatically';
-        case 'saving':
-            return 'Saving draft…';
-        case 'error':
-            return 'Draft could not be saved. Check the connection and try again.';
-        default:
-            return savedAt.value ? `Draft saved at ${formatTime(savedAt.value)}` : 'Draft not saved yet';
-    }
-});
+const saveState = autosave.state;
+const saveText = autosave.statusText;
+const saveDraft = () => autosave.save();
 
 /* ------------------------------- Signing ----------------------------- */
 
@@ -118,14 +80,26 @@ function askSign() {
     confirmOpen.value = true;
 }
 
-function sign() {
+const serverErrors = ref<Record<string, string>>({});
+const serverError = (k: string) => serverErrors.value[k] ?? null;
+
+async function sign() {
     confirmOpen.value = false;
-    clearTimeout(timer);
-    post(props.endpoints?.sign, payload() as any, 'Sign & complete', () => {
-        signed.value = true;
-        signedAt.value = new Date().toISOString();
-        signedBy.value = props.doctor.name;
-    });
+    serverErrors.value = {};
+    autosave.cancelPending();
+    await autosave.settle();
+    if (autosave.state.value === 'conflict') return;
+    post(
+        props.endpoints?.sign,
+        { version: autosave.version.value, ...fields },
+        'Sign & complete',
+        () => {
+            signed.value = true;
+            signedAt.value = new Date().toISOString();
+            signedBy.value = props.doctor.name;
+        },
+        { onError: (errors: Record<string, string>) => (serverErrors.value = errors) },
+    );
 }
 
 const addendumText = ref('');
@@ -135,11 +109,24 @@ function addAddendum() {
     addendumTouched.value = true;
     if (addendumText.value.trim().length < 5) return;
     const text = addendumText.value.trim();
-    post(props.endpoints?.add_addendum, { encounter_id: props.encounter.id, text }, 'Add addendum', () => {
-        addenda.value.push({ id: `local-${addenda.value.length + 1}`, added_at: new Date().toISOString(), added_by: props.doctor.name, text });
-    });
-    addendumText.value = '';
-    addendumTouched.value = false;
+    serverErrors.value = {};
+    post(
+        props.endpoints?.add_addendum,
+        { text },
+        'Add addendum',
+        () => {
+            addenda.value.push({ id: `local-${addenda.value.length + 1}`, added_at: new Date().toISOString(), added_by: props.doctor.name, text });
+            addendumText.value = '';
+            addendumTouched.value = false;
+        },
+        {
+            onSuccess: () => {
+                addendumText.value = '';
+                addendumTouched.value = false;
+            },
+            onError: (errors: Record<string, string>) => (serverErrors.value = errors),
+        },
+    );
 }
 
 /* ------------------------------- Vitals ------------------------------ */
@@ -203,8 +190,9 @@ const earlierText = (v: VitalsRecord) =>
                     </Button>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <AllergyBadge :allergies="patient.allergies" />
+                    <AllergyNote :allergies="patient.allergies" />
                     <StatusPill v-if="signed" tone="success">Signed</StatusPill>
+                    <StatusPill v-else-if="readOnly" tone="neutral">View only</StatusPill>
                     <StatusPill v-else tone="info" :icon="CircleDashed">Draft in progress</StatusPill>
                 </div>
             </header>
@@ -257,7 +245,7 @@ const earlierText = (v: VitalsRecord) =>
                         <ul v-else class="grid gap-2">
                             <li v-for="p in past_visits" :key="p.encounter_id" class="rounded-lg border bg-background p-3 text-sm">
                                 <p class="font-semibold">{{ formatDate(p.visited_on) }} · {{ p.doctor_name }}</p>
-                                <p class="text-muted-foreground">Complaint: {{ p.chief_complaint }}</p>
+                                <p v-if="p.chief_complaint" class="text-muted-foreground">Complaint: {{ p.chief_complaint }}</p>
                                 <p>Diagnosis: {{ p.diagnosis }}</p>
                             </li>
                         </ul>
@@ -271,19 +259,23 @@ const earlierText = (v: VitalsRecord) =>
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <CardTitle id="note-heading" class="text-lg">Consultation note</CardTitle>
                         <p
-                            v-if="!signed"
+                            v-if="!readOnly"
                             role="status"
                             aria-live="polite"
                             class="flex items-center gap-1.5 text-sm"
-                            :class="saveState === 'error' ? 'font-medium text-destructive' : 'text-muted-foreground'"
+                            :class="saveState === 'error' || saveState === 'conflict' ? 'font-medium text-destructive' : 'text-muted-foreground'"
                         >
-                            <AlertTriangle v-if="saveState === 'error'" class="size-4" aria-hidden="true" />
+                            <AlertTriangle v-if="saveState === 'error' || saveState === 'conflict'" class="size-4" aria-hidden="true" />
                             <CheckCircle2 v-else-if="saveState === 'saved' || saveState === 'idle'" class="size-4" aria-hidden="true" />
                             <CircleDashed v-else class="size-4" aria-hidden="true" />
                             {{ saveText }}
                             <Button v-if="saveState === 'error'" type="button" variant="outline" size="sm" class="ml-1 h-9" @click="saveDraft"
                                 >Retry</Button
                             >
+                        </p>
+                        <p v-else-if="!signed" class="flex items-center gap-1.5 text-sm text-muted-foreground">
+                            <Lock class="size-4" aria-hidden="true" />
+                            View only: only the treating doctor can edit this note.
                         </p>
                         <p v-else class="flex items-center gap-1.5 text-sm font-medium text-emerald-800 dark:text-emerald-300">
                             <Lock class="size-4" aria-hidden="true" />
@@ -292,6 +284,24 @@ const earlierText = (v: VitalsRecord) =>
                     </div>
                 </CardHeader>
                 <CardContent class="grid gap-4">
+                    <div
+                        v-if="autosave.conflict.value"
+                        role="alert"
+                        class="grid gap-2 rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-900"
+                    >
+                        <p class="font-medium">This note was saved from another window or device after you opened it.</p>
+                        <div class="flex flex-wrap gap-2">
+                            <Button type="button" variant="outline" :class="touchButton" @click="autosave.loadSaved()">Load the saved version</Button>
+                            <Button type="button" :class="touchButton" @click="autosave.keepMine()">Keep what I typed</Button>
+                        </div>
+                    </div>
+                    <p
+                        v-if="serverError('conflict')"
+                        role="alert"
+                        class="rounded-md border border-red-300 bg-red-50 p-3 text-sm font-medium text-red-900"
+                    >
+                        {{ serverError('conflict') }}
+                    </p>
                     <FormField id="chief_complaint" label="Chief complaint" required :error="err('chief_complaint')">
                         <template #default="{ id, aria }">
                             <textarea
@@ -299,7 +309,7 @@ const earlierText = (v: VitalsRecord) =>
                                 v-model="fields.chief_complaint"
                                 v-bind="aria"
                                 rows="2"
-                                :readonly="signed"
+                                :readonly="readOnly"
                                 :class="textareaClass + ' text-base md:text-base'"
                             />
                         </template>
@@ -312,15 +322,15 @@ const earlierText = (v: VitalsRecord) =>
                                 v-model="fields.clinical_notes"
                                 v-bind="aria"
                                 rows="8"
-                                :readonly="signed"
+                                :readonly="readOnly"
                                 :class="textareaClass + ' text-base md:text-base'"
                             />
                         </template>
                     </FormField>
 
-                    <FormField id="diagnosis" label="Diagnosis" required :error="err('diagnosis')">
+                    <FormField id="diagnosis" label="Diagnosis" required :error="err('diagnosis') ?? serverError('diagnosis')">
                         <template #default="{ id, aria }">
-                            <Input :id="id" v-model="fields.diagnosis" v-bind="aria" autocomplete="off" :readonly="signed" :class="touchInput" />
+                            <Input :id="id" v-model="fields.diagnosis" v-bind="aria" autocomplete="off" :readonly="readOnly" :class="touchInput" />
                         </template>
                     </FormField>
 
@@ -333,7 +343,7 @@ const earlierText = (v: VitalsRecord) =>
                     </div>
 
                     <div class="flex flex-wrap items-center gap-3">
-                        <Button v-if="!signed" type="button" :class="touchButton" @click="askSign">
+                        <Button v-if="canSign" type="button" :class="touchButton" @click="askSign">
                             <PenLine aria-hidden="true" />
                             Sign &amp; complete
                         </Button>
@@ -361,8 +371,8 @@ const earlierText = (v: VitalsRecord) =>
                                 <p>{{ a.text }}</p>
                             </li>
                         </ul>
-                        <form class="grid gap-2" novalidate @submit.prevent="addAddendum">
-                            <FormField id="addendum" label="New addendum" :error="addendumError">
+                        <form v-if="canAddendum" class="grid gap-2" novalidate @submit.prevent="addAddendum">
+                            <FormField id="addendum" label="New addendum" :error="addendumError ?? serverError('text')">
                                 <template #default="{ id, aria }">
                                     <textarea
                                         :id="id"
