@@ -8,6 +8,7 @@ use App\Enums\EncounterStatus;
 use App\Models\Appointment;
 use App\Models\AuditLog;
 use App\Models\Encounter;
+use App\Models\LabOrderItem;
 use App\Models\Patient;
 use App\Models\User;
 use App\Services\Opd\OpdClock;
@@ -110,6 +111,20 @@ class DashboardStats
             // Doctor, billing and admin accounts that have not finished two-factor setup.
             'two_factor_pending' => $active->filter(fn (User $u) => $u->requiresTwoFactor() && ! $u->hasTwoFactorEnabled())->count(),
             'audit_events_today' => AuditLog::query()->whereBetween('occurred_at', [$from, $to])->count(),
+        ];
+    }
+
+    public function lab(): array
+    {
+        $open = LabOrderItem::query()->whereIn('status', ['ordered', 'collected', 'received', 'entered']);
+        $counts = (clone $open)->toBase()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+
+        return [
+            'awaiting_collection' => (int) ($counts['ordered'] ?? 0),
+            'awaiting_receipt' => (int) ($counts['collected'] ?? 0),
+            'awaiting_entry' => (int) ($counts['received'] ?? 0),
+            'awaiting_approval' => (int) ($counts['entered'] ?? 0),
+            'urgent' => $open->whereHas('order', fn ($q) => $q->where('priority', 'urgent'))->count(),
         ];
     }
 
