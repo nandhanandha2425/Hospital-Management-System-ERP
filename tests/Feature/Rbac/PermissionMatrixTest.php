@@ -24,7 +24,7 @@ const EXPECTED_PERMISSIONS = [
     'lab.results.view', 'lab.results.enter', 'lab.results.approve',
     'pharmacy.stock.view', 'pharmacy.stock.manage', 'pharmacy.stock.adjust',
     'billing.invoices.view', 'billing.invoices.create', 'billing.invoices.edit',
-    'billing.payments.create', 'billing.refunds.request', 'billing.refunds.approve',
+    'billing.payments.create', 'billing.refunds.request', 'billing.refunds.approve', 'billing.prices.manage',
     'ipd.view', 'ipd.admit', 'ipd.beds.manage', 'ipd.transfer', 'ipd.discharge',
     'users.manage', 'audit.view', 'reports.view',
 ];
@@ -63,7 +63,7 @@ const EXPECTED_MATRIX = [
         'billing.payments.create', 'billing.refunds.request',
     ],
     'admin' => [
-        'users.manage', 'audit.view', 'reports.view', 'billing.refunds.approve',
+        'users.manage', 'audit.view', 'reports.view', 'billing.refunds.approve', 'billing.prices.manage',
         'patients.view', 'patients.merge', 'ipd.view',
     ],
 ];

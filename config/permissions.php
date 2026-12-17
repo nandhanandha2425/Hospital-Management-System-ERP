@@ -82,6 +82,7 @@ return [
         'billing.payments.create' => 'Record payments',
         'billing.refunds.request' => 'Request refunds',
         'billing.refunds.approve' => 'Approve refunds (never one you requested)',
+        'billing.prices.manage' => 'Manage the price list',
 
         // In-patient department
         'ipd.view' => 'View in-patients',
@@ -178,7 +179,7 @@ return [
                 'users.manage',
                 'audit.view',
                 'reports.view',
-                'billing.refunds.approve',
+                'billing.refunds.approve', 'billing.prices.manage',
                 'patients.view', 'patients.merge',
                 'ipd.view',
             ],

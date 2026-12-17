@@ -25,7 +25,7 @@ Cost: no `HasRoles` API or wildcard permissions. If a later phase needs per-user
 | Prescriptions | `prescriptions.view` `prescriptions.create` `prescriptions.edit` `prescriptions.cancel` `prescriptions.dispense` |
 | Lab | `lab.orders.view` `lab.orders.create` `lab.orders.cancel` `lab.samples.collect` `lab.samples.receive` `lab.results.view` `lab.results.enter` `lab.results.approve` |
 | Pharmacy | `pharmacy.stock.view` `pharmacy.stock.manage` `pharmacy.stock.adjust` |
-| Billing | `billing.invoices.view` `billing.invoices.create` `billing.invoices.edit` `billing.payments.create` `billing.refunds.request` `billing.refunds.approve` |
+| Billing | `billing.invoices.view` `billing.invoices.create` `billing.invoices.edit` `billing.payments.create` `billing.refunds.request` `billing.refunds.approve` `billing.prices.manage` |
 | IPD | `ipd.view` `ipd.admit` `ipd.beds.manage` `ipd.transfer` `ipd.discharge` |
 | Admin | `users.manage` `audit.view` `reports.view` |
 
@@ -41,7 +41,7 @@ No role holds `queue.manage`, `ipd.admit` or `ipd.discharge` yet. Assign them in
 | `lab_technician` | `patients.view` (the patients module must show lab staff a limited view), `lab.orders.view`, `lab.samples.collect`, `lab.samples.receive`, `lab.results.view`, `lab.results.enter` |
 | `pharmacist` | `patients.view`, `prescriptions.view`, `prescriptions.dispense`, `pharmacy.stock.view`, `pharmacy.stock.manage` |
 | `billing` | `patients.view`, `appointments.view`, billing invoices view/create/edit, `billing.payments.create`, `billing.refunds.request` |
-| `admin` | `users.manage`, `audit.view`, `reports.view`, `billing.refunds.approve`, `patients.view`, `patients.merge`, `ipd.view`. No `consultations.*`, no vitals writes. |
+| `admin` | `users.manage`, `audit.view`, `reports.view`, `billing.refunds.approve`, `billing.prices.manage`, `patients.view`, `patients.merge`, `ipd.view`. No `consultations.*`, no vitals writes. |
 
 | Bundle (not a login role) | Requires | Adds |
 | --- | --- | --- |

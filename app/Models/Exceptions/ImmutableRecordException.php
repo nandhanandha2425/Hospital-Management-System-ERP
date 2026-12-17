@@ -19,4 +19,9 @@ final class ImmutableRecordException extends LogicException
     {
         return new self("Consultation addenda are append-only: {$operation} is not allowed.");
     }
+
+    public static function appendOnly(string $record, string $operation): self
+    {
+        return new self("{$record} records are append-only: {$operation} is not allowed.");
+    }
 }
