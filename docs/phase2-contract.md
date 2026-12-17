@@ -76,7 +76,7 @@ cancelled; all approved/cancelled = completed; otherwise open).
 ## Accession numbers
 
 `lab_accession_counters` row locked per branch per day; format `L{BRANCHCODE}-{yymmdd}-{NNNN}`, e.g. `LBR1-261218-0007`.
-Assigned when the sample is collected; never reused; kept on recollection of a rejected sample? NO: a recollected sample gets a NEW accession number (the old one stays in the audit log).
+Assigned when the sample is collected and never reused. A recollected sample (after a rejection) gets a NEW accession number; the old one stays in the audit log.
 
 ## Audit action names
 
