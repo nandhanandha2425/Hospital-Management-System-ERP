@@ -23,7 +23,7 @@ Cost: no `HasRoles` API or wildcard permissions. If a later phase needs per-user
 | Vitals | `vitals.view` `vitals.create` `vitals.edit` |
 | Consultations | `consultations.view` `consultations.create` `consultations.edit` `consultations.sign` |
 | Prescriptions | `prescriptions.view` `prescriptions.create` `prescriptions.edit` `prescriptions.cancel` `prescriptions.dispense` |
-| Lab | `lab.orders.view` `lab.orders.create` `lab.orders.cancel` `lab.results.view` `lab.results.enter` `lab.results.approve` |
+| Lab | `lab.orders.view` `lab.orders.create` `lab.orders.cancel` `lab.samples.collect` `lab.samples.receive` `lab.results.view` `lab.results.enter` `lab.results.approve` |
 | Pharmacy | `pharmacy.stock.view` `pharmacy.stock.manage` `pharmacy.stock.adjust` |
 | Billing | `billing.invoices.view` `billing.invoices.create` `billing.invoices.edit` `billing.payments.create` `billing.refunds.request` `billing.refunds.approve` |
 | IPD | `ipd.view` `ipd.admit` `ipd.beds.manage` `ipd.transfer` `ipd.discharge` |
@@ -37,8 +37,8 @@ No role holds `queue.manage`, `ipd.admit` or `ipd.discharge` yet. Assign them in
 | --- | --- |
 | `receptionist` | patients view/create/edit, all appointments, `queue.view`, vitals view/create/edit |
 | `doctor` | `patients.view`, `appointments.view`, `queue.view`, `vitals.view`, consultations view/create/edit/sign, prescriptions view/create/edit/cancel, lab orders view/create/cancel, `lab.results.view`, `ipd.view` |
-| `nurse` | `patients.view`, `appointments.view`, `queue.view`, all vitals, `consultations.view`, `ipd.view`, `ipd.beds.manage`, `ipd.transfer` |
-| `lab_technician` | `patients.view` (the patients module must show lab staff a limited view), `lab.orders.view`, `lab.results.view`, `lab.results.enter` |
+| `nurse` | `patients.view`, `appointments.view`, `queue.view`, all vitals, `consultations.view`, `lab.orders.view`, `lab.samples.collect`, `ipd.view`, `ipd.beds.manage`, `ipd.transfer` |
+| `lab_technician` | `patients.view` (the patients module must show lab staff a limited view), `lab.orders.view`, `lab.samples.collect`, `lab.samples.receive`, `lab.results.view`, `lab.results.enter` |
 | `pharmacist` | `patients.view`, `prescriptions.view`, `prescriptions.dispense`, `pharmacy.stock.view`, `pharmacy.stock.manage` |
 | `billing` | `patients.view`, `appointments.view`, billing invoices view/create/edit, `billing.payments.create`, `billing.refunds.request` |
 | `admin` | `users.manage`, `audit.view`, `reports.view`, `billing.refunds.approve`, `patients.view`, `patients.merge`, `ipd.view`. No `consultations.*`, no vitals writes. |
@@ -134,7 +134,7 @@ class Patient extends Model
 
 ## Home routing (`routes/hms.php`)
 
-After login, `HomeRedirector` sends a user with one role to `dashboard.reception`, `dashboard.doctor`, `dashboard.nurse` or `dashboard.admin`. Lab, pharmacy and billing users, and users with no role, go to the generic `dashboard`. Users with several login roles go to `home.roles`, the role switcher. `GET /home` (`home.redirect`) repeats that decision. A role's home is the `home` key in `config/permissions.php`. Set it when the lab, pharmacy or billing dashboard ships.
+After login, `HomeRedirector` sends a user with one role to `dashboard.reception`, `dashboard.doctor`, `dashboard.nurse`, `dashboard.lab` or `dashboard.admin`. Pharmacy and billing users, and users with no role, go to the generic `dashboard`. Users with several login roles go to `home.roles`, the role switcher. `GET /home` (`home.redirect`) repeats that decision. A role's home is the `home` key in `config/permissions.php`. Set it when the pharmacy or billing dashboard ships.
 
 ## Seeding
 

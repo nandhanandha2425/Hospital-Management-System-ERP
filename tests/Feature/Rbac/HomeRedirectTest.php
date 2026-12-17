@@ -15,8 +15,8 @@ it('sends each role to its home after login', function (array $roles, string $pa
     'doctor' => [['doctor'], '/dashboards/doctor'],
     'nurse' => [['nurse'], '/dashboards/nurse'],
     'admin' => [['admin'], '/dashboards/admin'],
-    'lab technician (later phase)' => [['lab_technician'], '/dashboard'],
-    'senior lab technician (bundle is not a role)' => [['lab_technician', 'senior_lab_technician'], '/dashboard'],
+    'lab technician' => [['lab_technician'], '/dashboards/lab'],
+    'senior lab technician (bundle is not a role)' => [['lab_technician', 'senior_lab_technician'], '/dashboards/lab'],
     'pharmacist (later phase)' => [['pharmacist'], '/dashboard'],
     'billing (later phase)' => [['billing'], '/dashboard'],
     'no role' => [[], '/dashboard'],
@@ -51,5 +51,5 @@ it('shares effective permissions with the UI', function () {
 
     $this->actingAs($user)->get('/dashboard')->assertInertia(fn (Assert $page) => $page
         ->where('auth.roles', ['lab_technician'])
-        ->where('auth.permissions', ['patients.view', 'lab.orders.view', 'lab.results.view', 'lab.results.enter']));
+        ->where('auth.permissions', ['patients.view', 'lab.orders.view', 'lab.samples.collect', 'lab.samples.receive', 'lab.results.view', 'lab.results.enter']));
 });

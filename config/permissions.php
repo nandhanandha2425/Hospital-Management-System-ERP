@@ -64,6 +64,8 @@ return [
         'lab.orders.view' => 'View lab orders',
         'lab.orders.create' => 'Order lab tests',
         'lab.orders.cancel' => 'Cancel lab orders',
+        'lab.samples.collect' => 'Collect lab samples',
+        'lab.samples.receive' => 'Receive or reject lab samples',
         'lab.results.view' => 'View lab results',
         'lab.results.enter' => 'Enter lab results',
         'lab.results.approve' => 'Approve lab results (never one you entered)',
@@ -131,16 +133,18 @@ return [
                 'queue.view',
                 'vitals.view', 'vitals.create', 'vitals.edit',
                 'consultations.view',
+                'lab.orders.view', 'lab.samples.collect',
                 'ipd.view', 'ipd.beds.manage', 'ipd.transfer',
             ],
         ],
 
         'lab_technician' => [
             'label' => 'Lab technician',
-            'home' => null, // lab dashboard is a later phase
+            'home' => 'dashboard.lab',
             'permissions' => [
                 'patients.view', // limited view: the patients module must show lab staff identifiers only
                 'lab.orders.view',
+                'lab.samples.collect', 'lab.samples.receive',
                 'lab.results.view', 'lab.results.enter',
             ],
         ],

@@ -12,6 +12,7 @@ defineProps<{
     <DashboardPlaceholder title="Nurse" href="/dashboards/nurse" description="Vitals and outpatient queues">
         <ul class="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
             <li><TextLink href="/vitals/queue">Open vitals queue</TextLink></li>
+            <li><TextLink href="/lab/worklist">Open lab worklist</TextLink></li>
             <li><TextLink href="/opd/desk">View OPD desk</TextLink></li>
         </ul>
 

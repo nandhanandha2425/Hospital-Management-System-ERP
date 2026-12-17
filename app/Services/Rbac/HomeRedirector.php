@@ -6,8 +6,8 @@ use App\Models\User;
 
 /**
  * Where a user lands after login:
- * - one login role with a dashboard -> that dashboard (dashboard.reception|doctor|nurse|admin);
- * - one login role without one yet (lab, pharmacy, billing) or no role -> generic `dashboard`;
+ * - one login role with a dashboard -> that dashboard (dashboard.reception|doctor|nurse|lab|admin);
+ * - one login role without one yet (pharmacy, billing) or no role -> generic `dashboard`;
  * - several login roles -> the role switcher (`home.roles`).
  */
 class HomeRedirector

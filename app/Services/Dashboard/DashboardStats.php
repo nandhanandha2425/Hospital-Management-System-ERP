@@ -5,9 +5,11 @@ namespace App\Services\Dashboard;
 use App\Enums\AppointmentStatus;
 use App\Enums\EncounterSource;
 use App\Enums\EncounterStatus;
+use App\Enums\LabItemStatus;
 use App\Models\Appointment;
 use App\Models\AuditLog;
 use App\Models\Encounter;
+use App\Models\LabOrderItem;
 use App\Models\Patient;
 use App\Models\User;
 use App\Services\Opd\OpdClock;
@@ -76,8 +78,23 @@ class DashboardStats
                 'patient' => $next->patient?->name,
                 'waiting_minutes' => max(0, (int) $next->checked_in_at?->diffInMinutes($this->clock->now())),
             ] : null,
+            'results_ready' => $this->doctorResultsReady($doctor),
         ];
     }
+
+    /* ---- Lab results workstream (docs/lab-results.md) ---- */
+
+    /** Approved lab items on this doctor's orders that the doctor has not opened yet (an approved correction counts again). */
+    public function doctorResultsReady(User $doctor): int
+    {
+        return LabOrderItem::query()
+            ->where('status', LabItemStatus::Approved->value)
+            ->whereNull('doctor_viewed_at')
+            ->whereHas('order', fn (Builder $q) => $q->where('ordered_by', $doctor->getKey()))
+            ->count();
+    }
+
+    /* ---- end lab results ---- */
 
     /** @return array<string, mixed> */
     public function nurse(User $nurse): array
@@ -110,6 +127,20 @@ class DashboardStats
             // Doctor, billing and admin accounts that have not finished two-factor setup.
             'two_factor_pending' => $active->filter(fn (User $u) => $u->requiresTwoFactor() && ! $u->hasTwoFactorEnabled())->count(),
             'audit_events_today' => AuditLog::query()->whereBetween('occurred_at', [$from, $to])->count(),
+        ];
+    }
+
+    public function lab(): array
+    {
+        $open = LabOrderItem::query()->whereIn('status', ['ordered', 'collected', 'received', 'entered']);
+        $counts = (clone $open)->toBase()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+
+        return [
+            'awaiting_collection' => (int) ($counts['ordered'] ?? 0),
+            'awaiting_receipt' => (int) ($counts['collected'] ?? 0),
+            'awaiting_entry' => (int) ($counts['received'] ?? 0),
+            'awaiting_approval' => (int) ($counts['entered'] ?? 0),
+            'urgent' => $open->whereHas('order', fn ($q) => $q->where('priority', 'urgent'))->count(),
         ];
     }
 

@@ -23,6 +23,9 @@ class DatabaseSeeder extends Seeder
             BranchSeeder::class,
             DemoUsersSeeder::class,
             Phase1DemoSeeder::class, // synthetic demo data; no-op once demo patients exist
+            LabTestSeeder::class,
+            MedicineSeeder::class,
+            Phase2DemoSeeder::class, // synthetic demo orders; no-op once they exist
         ]);
     }
 }
