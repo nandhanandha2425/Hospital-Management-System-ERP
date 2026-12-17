@@ -19,6 +19,8 @@ export interface ManagedUser {
     email: string;
     staff_id: string | null;
     is_active: boolean;
+    two_factor_required: boolean;
+    two_factor_enrolled: boolean;
     roles: string[];
     branches: { id: number; code: string }[];
 }

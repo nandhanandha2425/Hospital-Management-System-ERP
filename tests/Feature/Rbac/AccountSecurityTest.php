@@ -102,10 +102,4 @@ it('requires two-factor for doctors, billing and admins only', function (string 
     ['pharmacist', false],
 ]);
 
-it('enforces two-factor login for doctor, billing and admin accounts', function () {
-    $doctor = User::factory()->withRoles('doctor')->create();
-
-    $this->post('/login', ['email' => $doctor->email, 'password' => 'password']);
-
-    $this->assertGuest(); // must be challenged for a second factor first
-})->skip('TODO: 2FA is out of scope for this phase; enforce User::requiresTwoFactor() at login.');
+// Enforcement itself is covered in tests/Feature/Auth/AccountSecurityGateTest.php.

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Hms;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Dashboard\DashboardStats;
 use App\Services\Rbac\HomeRedirector;
 use App\Services\Rbac\PermissionRegistry;
 use Illuminate\Http\RedirectResponse;
@@ -12,8 +13,8 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Role-aware landing pages. The dashboards are placeholders; the real
- * screens live under resources/js/pages/hms/ (another workstream).
+ * Role-aware landing pages. The dashboards show today's counts; the working
+ * screens live under resources/js/pages/hms/.
  */
 class HomeController extends Controller
 {
@@ -34,24 +35,24 @@ class HomeController extends Controller
         return Inertia::render('dashboards/RoleSwitcher', ['roles' => $roles]);
     }
 
-    public function reception(): Response
+    public function reception(DashboardStats $stats): Response
     {
-        return Inertia::render('dashboards/Reception');
+        return Inertia::render('dashboards/Reception', ['stats' => $stats->reception()]);
     }
 
-    public function doctor(): Response
+    public function doctor(Request $request, DashboardStats $stats): Response
     {
-        return Inertia::render('dashboards/Doctor');
+        return Inertia::render('dashboards/Doctor', ['stats' => $stats->doctor($this->user($request))]);
     }
 
-    public function nurse(): Response
+    public function nurse(Request $request, DashboardStats $stats): Response
     {
-        return Inertia::render('dashboards/Nurse');
+        return Inertia::render('dashboards/Nurse', ['stats' => $stats->nurse($this->user($request))]);
     }
 
-    public function admin(): Response
+    public function admin(Request $request, DashboardStats $stats): Response
     {
-        return Inertia::render('dashboards/Admin');
+        return Inertia::render('dashboards/Admin', ['stats' => $stats->admin($this->user($request))]);
     }
 
     private function user(Request $request): User

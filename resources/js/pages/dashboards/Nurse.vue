@@ -1,6 +1,11 @@
 <script setup lang="ts">
+import StatCard from '@/components/hms/StatCard.vue';
 import TextLink from '@/components/TextLink.vue';
 import DashboardPlaceholder from './DashboardPlaceholder.vue';
+
+defineProps<{
+    stats: { date: string; waiting_for_vitals: number; in_consult: number; checked_in_today: number };
+}>();
 </script>
 
 <template>
@@ -9,5 +14,12 @@ import DashboardPlaceholder from './DashboardPlaceholder.vue';
             <li><TextLink href="/vitals/queue">Open vitals queue</TextLink></li>
             <li><TextLink href="/opd/desk">View OPD desk</TextLink></li>
         </ul>
+
+        <h2 class="mt-8 text-sm font-medium text-muted-foreground">Today, {{ stats.date }}</h2>
+        <div class="mt-2 grid grid-cols-2 gap-3 md:grid-cols-3">
+            <StatCard label="Patients waiting (vitals queue)" :value="stats.waiting_for_vitals" href="/vitals/queue" />
+            <StatCard label="In consultation" :value="stats.in_consult" />
+            <StatCard label="Checked in today" :value="stats.checked_in_today" />
+        </div>
     </DashboardPlaceholder>
 </template>
