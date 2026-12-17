@@ -51,5 +51,5 @@ it('shares effective permissions with the UI', function () {
 
     $this->actingAs($user)->get('/dashboard')->assertInertia(fn (Assert $page) => $page
         ->where('auth.roles', ['lab_technician'])
-        ->where('auth.permissions', ['patients.view', 'lab.orders.view', 'lab.results.view', 'lab.results.enter']));
+        ->where('auth.permissions', ['patients.view', 'lab.orders.view', 'lab.samples.collect', 'lab.samples.receive', 'lab.results.view', 'lab.results.enter']));
 });
