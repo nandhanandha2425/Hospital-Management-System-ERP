@@ -4,6 +4,9 @@ import type { ConsultationPageProps } from '@/components/hms/consultation/types'
 import { useDraftAutosave } from '@/components/hms/consultation/useDraftAutosave';
 import { formatDate, formatTime, sexLabel } from '@/components/hms/format';
 import FormField from '@/components/hms/FormField.vue';
+import LabOrderPanel from '@/components/hms/LabOrderPanel.vue';
+import LabResultsPanel from '@/components/hms/LabResultsPanel.vue';
+import PrescriptionPanel from '@/components/hms/PrescriptionPanel.vue';
 import StatusPill from '@/components/hms/StatusPill.vue';
 import { textareaClass, touchButton, touchInput } from '@/components/hms/styles';
 import { useAction } from '@/components/hms/useAction';
@@ -14,7 +17,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import HmsPage from '@/layouts/hms/HmsPage.vue';
 import type { NoteAddendum, VitalsRecord } from '@/types/hms';
-import { AlertTriangle, ArrowLeft, CheckCircle2, CircleDashed, FlaskConical, Lock, PenLine, Pill } from 'lucide-vue-next';
+import { AlertTriangle, ArrowLeft, CheckCircle2, CircleDashed, Lock, PenLine } from 'lucide-vue-next';
 import { computed, reactive, ref, watch } from 'vue';
 
 const props = defineProps<ConsultationPageProps>();
@@ -48,6 +51,10 @@ watch(
 /** Read-only for viewers who may not edit (nurses) and once signed. Preview mode (no `abilities`) allows everything. */
 const readOnly = computed(() => signed.value || props.abilities?.edit === false);
 const canSign = computed(() => !signed.value && (props.abilities?.sign ?? true));
+/** Orders, prescriptions and results load from their own endpoints, so they need the real page (not preview mode) and a clinician viewer. */
+const showOrders = computed(
+    () => !!props.endpoints && !!props.abilities && (props.abilities.edit || props.abilities.sign || props.abilities.add_addendum),
+);
 const canAddendum = computed(() => signed.value && (props.abilities?.add_addendum ?? true));
 
 /* ----------------------------- Autosave ------------------------------ */
@@ -347,18 +354,13 @@ const earlierText = (v: VitalsRecord) =>
                             <PenLine aria-hidden="true" />
                             Sign &amp; complete
                         </Button>
-                        <Button type="button" variant="outline" :class="touchButton" disabled aria-disabled="true">
-                            <Pill aria-hidden="true" />
-                            Prescribe (Phase 2)
-                        </Button>
-                        <Button type="button" variant="outline" :class="touchButton" disabled aria-disabled="true">
-                            <FlaskConical aria-hidden="true" />
-                            Lab order (Phase 2)
-                        </Button>
                     </div>
-                    <p class="text-xs text-muted-foreground">
-                        Prescriptions and lab orders arrive in Phase 2. Record medicines and tests in the clinical notes for now.
-                    </p>
+
+                    <div v-if="showOrders" class="grid gap-6 border-t pt-4">
+                        <PrescriptionPanel :encounter-id="encounter.id" :editable="!signed && !!abilities?.edit" />
+                        <LabOrderPanel :encounter-id="encounter.id" :editable="!signed && !!abilities?.edit" />
+                        <LabResultsPanel :encounter-id="encounter.id" />
+                    </div>
 
                     <section v-if="signed" aria-labelledby="addenda-heading" class="grid gap-3 border-t pt-4">
                         <h3 id="addenda-heading" class="text-base font-semibold">Addenda</h3>
