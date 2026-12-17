@@ -10,6 +10,8 @@ defineProps<{
         in_consult: number;
         completed: number;
         next: { token: string; patient: string | null; waiting_minutes: number } | null;
+        /** Lab results workstream: approved results on your orders you have not opened yet. */
+        results_ready?: number;
     };
 }>();
 </script>
@@ -26,6 +28,7 @@ defineProps<{
             <StatCard label="Waiting" :value="stats.waiting" href="/opd/queue" />
             <StatCard label="In consultation" :value="stats.in_consult" href="/opd/queue" />
             <StatCard label="Completed" :value="stats.completed" />
+            <StatCard v-if="stats.results_ready !== undefined" label="Results ready" :value="stats.results_ready" />
         </div>
 
         <section class="mt-6 max-w-xl rounded-lg border p-4" aria-labelledby="next-heading">
