@@ -1,0 +1,121 @@
+<?php
+
+namespace App\Services\Dashboard;
+
+use App\Enums\AppointmentStatus;
+use App\Enums\EncounterSource;
+use App\Enums\EncounterStatus;
+use App\Models\Appointment;
+use App\Models\AuditLog;
+use App\Models\Encounter;
+use App\Models\Patient;
+use App\Models\User;
+use App\Services\Opd\OpdClock;
+use App\Services\Opd\QueueService;
+use App\Services\Vitals\VitalsQueue;
+use Illuminate\Database\Eloquent\Builder;
+
+/**
+ * Counts for the role dashboards. Counts only: no names or other patient details
+ * except the single "next patient" shown to the doctor whose queue it is.
+ * Branch scoping comes from the models' global scope, so every number is limited
+ * to the signed-in user's branches.
+ */
+class DashboardStats
+{
+    public function __construct(
+        private readonly OpdClock $clock,
+        private readonly QueueService $queue,
+        private readonly VitalsQueue $vitals,
+    ) {}
+
+    /** @return array<string, mixed> */
+    public function reception(): array
+    {
+        [$from, $to] = $this->clock->dayBoundsUtc($this->clock->today());
+        $byStatus = Appointment::query()
+            ->whereBetween('slot_start', [$from, $to])
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $today = $this->todayEncounters();
+
+        return [
+            'date' => $this->clock->today(),
+            'appointments' => [
+                'booked' => (int) ($byStatus[AppointmentStatus::Booked->value] ?? 0),
+                'checked_in' => (int) ($byStatus[AppointmentStatus::CheckedIn->value] ?? 0),
+                'no_show' => (int) ($byStatus[AppointmentStatus::NoShow->value] ?? 0),
+                'cancelled' => (int) ($byStatus[AppointmentStatus::Cancelled->value] ?? 0),
+            ],
+            'walk_ins' => (clone $today)->where('source', EncounterSource::WalkIn->value)->count(),
+            'waiting' => (clone $today)->where('status', EncounterStatus::Waiting->value)->count(),
+            'in_consult' => (clone $today)->where('status', EncounterStatus::InConsult->value)->count(),
+            'completed' => (clone $today)->where('status', EncounterStatus::Completed->value)->count(),
+            'registered_today' => Patient::query()->whereBetween('created_at', [$from, $to])->count(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public function doctor(User $doctor): array
+    {
+        $line = $this->queue->forDoctor($doctor);
+        $next = $line->first(fn (Encounter $e) => $e->status === EncounterStatus::Waiting);
+
+        return [
+            'date' => $this->clock->today(),
+            'waiting' => $line->where('status', EncounterStatus::Waiting)->count(),
+            'in_consult' => $line->where('status', EncounterStatus::InConsult)->count(),
+            'completed' => $this->todayEncounters()
+                ->where('doctor_id', $doctor->getKey())
+                ->where('status', EncounterStatus::Completed->value)
+                ->count(),
+            'next' => $next ? [
+                'token' => 'T-'.str_pad((string) $next->token_no, 2, '0', STR_PAD_LEFT),
+                'patient' => $next->patient?->name,
+                'waiting_minutes' => max(0, (int) $next->checked_in_at?->diffInMinutes($this->clock->now())),
+            ] : null,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public function nurse(User $nurse): array
+    {
+        $today = $this->todayEncounters();
+
+        return [
+            'date' => $this->clock->today(),
+            'waiting_for_vitals' => count($this->vitals->entriesFor($nurse)),
+            'in_consult' => (clone $today)->where('status', EncounterStatus::InConsult->value)->count(),
+            'checked_in_today' => (clone $today)->count(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public function admin(User $admin): array
+    {
+        $branchIds = $admin->branchIds();
+        $staff = fn (): Builder => User::query()->whereHas('branches', fn (Builder $q) => $q->whereIn('branches.id', $branchIds));
+        $active = $staff()->where('is_active', true)->get(['id', 'must_change_password', 'two_factor_secret', 'two_factor_confirmed_at'])->load('roles:id,name');
+
+        [$from, $to] = $this->clock->dayBoundsUtc($this->clock->today());
+
+        return [
+            'date' => $this->clock->today(),
+            'active_staff' => $active->count(),
+            'deactivated_staff' => $staff()->where('is_active', false)->count(),
+            // Accounts created but never signed in with a self-chosen password.
+            'awaiting_first_login' => $active->where('must_change_password', true)->count(),
+            // Doctor, billing and admin accounts that have not finished two-factor setup.
+            'two_factor_pending' => $active->filter(fn (User $u) => $u->requiresTwoFactor() && ! $u->hasTwoFactorEnabled())->count(),
+            'audit_events_today' => AuditLog::query()->whereBetween('occurred_at', [$from, $to])->count(),
+        ];
+    }
+
+    /** @return Builder<Encounter> */
+    private function todayEncounters(): Builder
+    {
+        return Encounter::query()->where('token_date', $this->clock->storedDate($this->clock->today()));
+    }
+}

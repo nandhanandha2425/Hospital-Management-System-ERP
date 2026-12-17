@@ -27,6 +27,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/', [UserController::class, 'store'])->name('store');
         Route::get('{user}/edit', [UserController::class, 'edit'])->whereNumber('user')->name('edit');
         Route::put('{user}', [UserController::class, 'update'])->whereNumber('user')->name('update');
+        Route::post('{user}/two-factor/reset', [UserController::class, 'resetTwoFactor'])->whereNumber('user')->name('two-factor.reset');
         Route::post('{user}/deactivate', [UserController::class, 'deactivate'])->whereNumber('user')->name('deactivate');
         Route::post('{user}/reactivate', [UserController::class, 'reactivate'])->whereNumber('user')->name('reactivate');
     });

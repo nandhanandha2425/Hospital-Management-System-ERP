@@ -24,8 +24,8 @@ defineProps<{
                 <CardContent class="space-y-3">
                     <p class="rounded-md bg-muted p-3 font-mono text-lg" data-testid="generated-password">{{ password }}</p>
                     <p class="text-sm text-muted-foreground">
-                        This is shown only once and is not stored anywhere you can see again. Give it to the user in person and ask them to change it
-                        under Settings → Password after their first login.
+                        This is shown only once and is not stored anywhere you can see again. Give it to the user in person. At first login they must
+                        choose their own password before they can use the system.
                     </p>
                 </CardContent>
             </Card>

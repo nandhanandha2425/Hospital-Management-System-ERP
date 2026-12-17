@@ -29,4 +29,13 @@ return [
     // Minutes when the recorder can correct a vital in place.
     'vitals_edit_window_minutes' => 15,
 
+    /*
+    | Two-factor enforcement for the roles in config/permissions.php `two_factor_roles`.
+    | Always on in production, whatever this says. It exists only so local demos and the
+    | automated suite can run without an authenticator app.
+    */
+    'enforce_two_factor' => (bool) env('HMS_ENFORCE_TWO_FACTOR', true),
+
+    /* TOTP issuer name shown in the authenticator app. */
+    'two_factor_issuer' => env('HMS_TWO_FACTOR_ISSUER', 'Hospital ERP'),
 ];

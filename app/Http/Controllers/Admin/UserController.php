@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\User;
+use App\Services\Auth\TwoFactorService;
 use App\Services\Rbac\PermissionRegistry;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -61,6 +62,8 @@ class UserController extends Controller
                 'password' => $password,
             ]);
             $user->is_active = true;
+            // The generated password is temporary: the user must choose their own at first login.
+            $user->must_change_password = true;
             $user->save();
 
             $user->syncRoles($data['roles']);
@@ -166,6 +169,34 @@ class UserController extends Controller
         return to_route('admin.users.index')->with('status', 'User deactivated.');
     }
 
+    /**
+     * Remove a user's two-factor enrolment after a lost device. They enrol again at next login.
+     * Needs a reason (audited) and cannot be used on your own account.
+     */
+    public function resetTwoFactor(Request $request, int $user, TwoFactorService $twoFactor): RedirectResponse
+    {
+        $target = $this->findManaged($request, $user);
+        $data = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:255']]);
+
+        if ($target->is($this->admin($request))) {
+            throw ValidationException::withMessages(['reason' => 'Ask another administrator to reset your two-factor setup.']);
+        }
+
+        DB::transaction(function () use ($target, $twoFactor, $data) {
+            $twoFactor->reset($target);
+            $target->setRememberToken(Str::random(60));
+            $target->save();
+
+            if (config('session.driver') === 'database') {
+                DB::table((string) config('session.table', 'sessions'))->where('user_id', $target->id)->delete();
+            }
+
+            audit('user.two_factor_reset', $target, reason: $data['reason']);
+        });
+
+        return back()->with('status', 'Two-factor setup reset. The user will enrol again at next login.');
+    }
+
     public function reactivate(Request $request, int $user): RedirectResponse
     {
         $target = $this->findManaged($request, $user);
@@ -268,6 +299,8 @@ class UserController extends Controller
             'email' => $user->email,
             'staff_id' => $user->staff_id,
             'is_active' => $user->isActive(),
+            'two_factor_required' => $user->requiresTwoFactor(),
+            'two_factor_enrolled' => $user->hasTwoFactorEnabled(),
             'roles' => $user->roleNames(),
             'branches' => $user->branches->map(fn (Branch $b) => ['id' => $b->id, 'code' => $b->code])->values()->all(),
         ];

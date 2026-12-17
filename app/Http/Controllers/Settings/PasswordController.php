@@ -21,6 +21,8 @@ class PasswordController extends Controller
         return Inertia::render('settings/Password', [
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
             'status' => $request->session()->get('status'),
+            // True on first login with a temporary password: the rest of the app is locked until it is changed.
+            'forced' => (bool) $request->user()?->must_change_password,
         ]);
     }
 
@@ -31,13 +33,20 @@ class PasswordController extends Controller
     {
         $validated = $request->validate([
             'current_password' => ['required', 'current_password'],
-            'password' => ['required', Password::defaults(), 'confirmed'],
+            'password' => ['required', Password::defaults(), 'confirmed', 'different:current_password'],
         ]);
 
-        $request->user()->update([
+        $user = $request->user();
+        $wasForced = (bool) $user->must_change_password;
+
+        $user->forceFill([
             'password' => Hash::make($validated['password']),
-        ]);
+            'must_change_password' => false,
+            'password_changed_at' => now(),
+        ])->save();
 
-        return back();
+        audit('user.password_changed', $user, metadata: ['first_login' => $wasForced]);
+
+        return $wasForced ? redirect()->route('home.redirect') : back();
     }
 }

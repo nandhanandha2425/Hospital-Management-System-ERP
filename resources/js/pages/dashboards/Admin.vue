@@ -1,6 +1,18 @@
 <script setup lang="ts">
+import StatCard from '@/components/hms/StatCard.vue';
 import TextLink from '@/components/TextLink.vue';
 import DashboardPlaceholder from './DashboardPlaceholder.vue';
+
+defineProps<{
+    stats: {
+        date: string;
+        active_staff: number;
+        deactivated_staff: number;
+        awaiting_first_login: number;
+        two_factor_pending: number;
+        audit_events_today: number;
+    };
+}>();
 </script>
 
 <template>
@@ -9,5 +21,26 @@ import DashboardPlaceholder from './DashboardPlaceholder.vue';
             <li><TextLink :href="route('admin.users.index')">Manage staff accounts</TextLink></li>
             <li><TextLink href="/admin/doctor-schedules">Manage doctor schedules</TextLink></li>
         </ul>
+
+        <h2 class="mt-8 text-sm font-medium text-muted-foreground">Accounts and security</h2>
+        <div class="mt-2 grid grid-cols-2 gap-3 md:grid-cols-3">
+            <StatCard label="Active staff accounts" :value="stats.active_staff" :href="route('admin.users.index')" />
+            <StatCard label="Deactivated accounts" :value="stats.deactivated_staff" />
+            <StatCard
+                label="Waiting for first login"
+                :value="stats.awaiting_first_login"
+                tone="warn"
+                hint="Still on a temporary password"
+                :href="route('admin.users.index')"
+            />
+            <StatCard
+                label="Two-factor not set up"
+                :value="stats.two_factor_pending"
+                tone="warn"
+                hint="Doctor, billing and admin accounts"
+                :href="route('admin.users.index')"
+            />
+            <StatCard label="Audit events today" :value="stats.audit_events_today" :hint="`Date ${stats.date}`" />
+        </div>
     </DashboardPlaceholder>
 </template>

@@ -14,6 +14,8 @@ import { type BreadcrumbItem } from '@/types';
 
 interface Props {
     className?: string;
+    /** First login with a temporary password: the rest of the app is locked until it is changed. */
+    forced?: boolean;
 }
 
 defineProps<Props>();
@@ -63,6 +65,11 @@ const updatePassword = () => {
 
         <SettingsLayout>
             <div class="space-y-6">
+                <div v-if="forced" class="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm" role="alert">
+                    <strong>Choose your own password.</strong> You signed in with a temporary password. Enter it below as the current password, then
+                    pick a new one. You can use the rest of the system after that.
+                </div>
+
                 <HeadingSmall title="Update password" description="Ensure your account is using a long, random password to stay secure" />
 
                 <form @submit.prevent="updatePassword" class="space-y-6">

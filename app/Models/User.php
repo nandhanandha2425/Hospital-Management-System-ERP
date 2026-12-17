@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Carbon;
 use InvalidArgumentException;
 
 /**
@@ -17,6 +18,12 @@ use InvalidArgumentException;
  * @property string $email
  * @property string|null $staff_id
  * @property bool $is_active
+ * @property bool $must_change_password
+ * @property Carbon|null $password_changed_at
+ * @property string|null $two_factor_secret
+ * @property list<string>|null $two_factor_recovery_codes Hashed codes, never plain text.
+ * @property Carbon|null $two_factor_confirmed_at
+ * @property int|null $two_factor_last_step
  */
 class User extends Authenticatable
 {
@@ -49,6 +56,8 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'two_factor_secret',
+        'two_factor_recovery_codes',
     ];
 
     /**
@@ -62,6 +71,11 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'must_change_password' => 'boolean',
+            'password_changed_at' => 'datetime',
+            'two_factor_secret' => 'encrypted',
+            'two_factor_recovery_codes' => 'encrypted:array',
+            'two_factor_confirmed_at' => 'datetime',
         ];
     }
 
@@ -188,10 +202,16 @@ class User extends Authenticatable
         $this->unsetRelation('branches');
     }
 
-    /** Doctors, billing staff and admins must use 2FA (enforcement: later phase). */
+    /** Doctors, billing staff and admins must use 2FA (see EnforceAccountSecurity). */
     public function requiresTwoFactor(): bool
     {
         return array_intersect((array) config('permissions.two_factor_roles', []), $this->roleNames()) !== [];
+    }
+
+    /** True once the user has proved their authenticator app works (enrolment confirmed). */
+    public function hasTwoFactorEnabled(): bool
+    {
+        return $this->two_factor_secret !== null && $this->two_factor_confirmed_at !== null;
     }
 
     /** @return array<string, true> */
