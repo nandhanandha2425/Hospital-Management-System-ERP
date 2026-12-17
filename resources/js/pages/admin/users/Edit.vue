@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import Heading from '@/components/Heading.vue';
-import AppLayout from '@/layouts/AppLayout.vue';
+import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import InputError from '@/components/InputError.vue';
+import AppLayout from '@/layouts/AppLayout.vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import type { BranchOption, BundleOption, ManagedUser, RoleOption, UserFormData } from './types';
 import UserForm from './UserForm.vue';
