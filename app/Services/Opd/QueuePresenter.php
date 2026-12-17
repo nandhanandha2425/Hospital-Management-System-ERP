@@ -149,6 +149,7 @@ class QueuePresenter
             'visit_type' => $appointment->visit_type->value,
             'status' => $status,
             'is_overdue' => AppointmentService::isOverdue($appointment, $now),
+            'check_in_opens_at' => $this->iso($appointment->slot_start->toImmutable()->subMinutes($this->clock->checkinEarlyMinutes())),
             'token' => $encounter ? TokenService::label($encounter->token_no) : null,
             'encounter_id' => $encounter ? (string) $encounter->getKey() : null,
         ];

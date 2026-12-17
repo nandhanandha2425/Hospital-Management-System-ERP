@@ -73,6 +73,10 @@ function statusView(a: AppointmentRow) {
     return { tone: 'info' as const, label: 'Booked' };
 }
 
+function canCheckIn(a: AppointmentRow): boolean {
+    return !a.check_in_opens_at || new Date(a.check_in_opens_at).getTime() <= Date.now();
+}
+
 function checkIn(a: AppointmentRow) {
     const url = props.endpoints?.check_in;
     post(url ? fillTemplate(url, 'appointment', a.id) : undefined, {}, 'Check in', () => {
@@ -247,7 +251,8 @@ const summaryLine = (q: DoctorQueue) =>
                                             type="button"
                                             size="sm"
                                             class="h-9"
-                                            :disabled="busy"
+                                            :disabled="busy || !canCheckIn(a)"
+                                            :title="canCheckIn(a) ? undefined : `Check-in opens at ${formatTime(a.check_in_opens_at)}`"
                                             :aria-label="`Check in ${a.patient.full_name}`"
                                             @click="checkIn(a)"
                                         >

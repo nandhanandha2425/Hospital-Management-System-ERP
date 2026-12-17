@@ -159,6 +159,8 @@ export interface AppointmentRow {
     status: AppointmentStatus;
     /** Booked, slot passed by more than the grace period: the UI shows the "No-show?" pill. */
     is_overdue: boolean;
+    /** ISO timestamp. The server refuses check-in before this moment. Optional so older mocks still type-check. */
+    check_in_opens_at?: string;
     token: string | null; // set once checked in
     encounter_id: string | null;
 }

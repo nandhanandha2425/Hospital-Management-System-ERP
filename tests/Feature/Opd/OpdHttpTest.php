@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\Encounter;
 use App\Models\Patient;
 use App\Services\Opd\QueueService;
+use Carbon\Carbon;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Opd\OpdFixtures;
 
@@ -257,6 +258,7 @@ it('renders the OPD desk with appointments, queues, waits and endpoints', functi
             ->has('appointments', 2)
             ->where('appointments.0.id', (string) $booked->id)
             ->where('appointments.0.is_overdue', true)
+            ->where('appointments.0.check_in_opens_at', fn ($v) => Carbon::parse($v)->equalTo($booked->slot_start->copy()->subMinutes(60)))
             ->where('appointments.1.status', 'checked_in')
             ->where('appointments.1.token', 'T-01')
             ->has('queues', 1)
