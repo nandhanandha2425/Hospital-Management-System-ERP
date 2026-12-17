@@ -40,7 +40,7 @@ it('registers the redaction tap on every configured log channel', function () {
 });
 
 it('scrubs a synthetic name, mobile and email from the written log line', function () {
-    Log::info('Registered patient Synthetic Ramaswamy, mobile +91 98765 43210, email synthetic.patient@example.test, aadhaar 2345 6789 0123', [
+    Log::info('Registered patient Synthetic Ramaswamy, mobile +91 98765 43210, email synthetic.patient@example.test, aadhaar 2345 6789 0123', [ // phi-scan:ignore synthetic fixture
         'patient_id' => 41,
         'first_name' => 'Synthetic',
         'last_name' => 'Ramaswamy',
@@ -99,8 +99,8 @@ it('masks Indian mobile numbers, emails and aadhaar numbers in message text', fu
     ['not a mobile 5123456789', 'not a mobile 5123456789'],
     ['epoch 1765793000', 'epoch 1765793000'],
     ['mail a.b+c@example.co.in today', 'mail [EMAIL] today'],
-    ['id 234567890123', 'id [AADHAAR]'],
-    ['id 2345-6789-0123', 'id [AADHAAR]'],
+    ['id 234567890123', 'id [AADHAAR]'], // phi-scan:ignore synthetic fixture
+    ['id 2345-6789-0123', 'id [AADHAAR]'], // phi-scan:ignore synthetic fixture
     ['long 12345678901234 stays', 'long 12345678901234 stays'],
 ]);
 
