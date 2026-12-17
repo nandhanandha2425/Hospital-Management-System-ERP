@@ -134,7 +134,7 @@ class Patient extends Model
 
 ## Home routing (`routes/hms.php`)
 
-After login, `HomeRedirector` sends a user with one role to `dashboard.reception`, `dashboard.doctor`, `dashboard.nurse` or `dashboard.admin`. Lab, pharmacy and billing users, and users with no role, go to the generic `dashboard`. Users with several login roles go to `home.roles`, the role switcher. `GET /home` (`home.redirect`) repeats that decision. A role's home is the `home` key in `config/permissions.php`. Set it when the lab, pharmacy or billing dashboard ships.
+After login, `HomeRedirector` sends a user with one role to `dashboard.reception`, `dashboard.doctor`, `dashboard.nurse`, `dashboard.lab` or `dashboard.admin`. Pharmacy and billing users, and users with no role, go to the generic `dashboard`. Users with several login roles go to `home.roles`, the role switcher. `GET /home` (`home.redirect`) repeats that decision. A role's home is the `home` key in `config/permissions.php`. Set it when the pharmacy or billing dashboard ships.
 
 ## Seeding
 

@@ -140,7 +140,7 @@ return [
 
         'lab_technician' => [
             'label' => 'Lab technician',
-            'home' => null, // lab dashboard is a later phase
+            'home' => 'dashboard.lab',
             'permissions' => [
                 'patients.view', // limited view: the patients module must show lab staff identifiers only
                 'lab.orders.view',
