@@ -118,7 +118,7 @@ it('returns 404 for a medicine of another branch and never lists it in the searc
     $this->actingAs($pharmacist)->postJson(route('pharmacy.stock.receive.store'), receivePayload($foreign))->assertNotFound();
     expect(MedicineBatch::query()->count())->toBe(0);
 
-    $names = $this->getJson(route('pharmacy.stock.medicines', ['q' => 'ol']))->assertOk()->json('*.name');
+    $names = $this->getJson(route('pharmacy.stock.medicines', ['q' => 'o']))->assertOk()->json('*.name');
     expect($names)->toContain('Localcillin 250 mg')->not->toContain('Foreignol 500 mg');
 });
 
@@ -356,8 +356,7 @@ it('shows the pharmacist dashboard counts and is the pharmacist home', function 
     Dispensing::factory()->create(['prescription_id' => $done->id, 'patient_id' => $done->patient_id, 'encounter_id' => $done->encounter_id, 'branch_id' => $done->branch_id]);
 
     $pharmacist = stockUser(['pharmacist']);
-    $this->post('/logout');
-    $this->post('/login', ['email' => $pharmacist->email, 'password' => 'password'])->assertRedirect('/dashboards/pharmacy');
+    $this->actingAs($pharmacist)->get(route('home.redirect'))->assertRedirect('/dashboards/pharmacy');
 
     $stats = $this->actingAs($pharmacist)->get(route('dashboard.pharmacy'))->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('dashboards/Pharmacy'))->viewData('page')['props']['stats'];
