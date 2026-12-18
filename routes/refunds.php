@@ -14,7 +14,8 @@ Route::middleware(['auth', 'verified'])->prefix('billing')->name('billing.')->gr
     Route::get('refunds/pending', [RefundController::class, 'pending'])
         ->middleware('can:billing.refunds.approve')->name('refunds.pending');
     Route::get('invoices/{invoice}/refunds', [RefundController::class, 'forInvoice'])
-        ->whereNumber('invoice')->middleware('audit.access:billing.refund.viewed,invoice')->name('refunds.for-invoice');
+        ->whereNumber('invoice')
+        ->middleware(['can:viewForInvoice,App\Models\Refund,invoice', 'audit.access:billing.refund.viewed,invoice'])->name('refunds.for-invoice');
 
     // Billing staff request; the requester is always the signed-in user.
     Route::post('payments/{payment}/refunds', [RefundController::class, 'store'])

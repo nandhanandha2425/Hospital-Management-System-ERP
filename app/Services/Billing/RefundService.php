@@ -93,7 +93,14 @@ class RefundService
         $note = $note === null || trim($note) === '' ? null : mb_substr(trim($note), 0, 255);
 
         return DB::transaction(function () use ($refund, $by, $method, $note) {
-            $locked = $this->lockForDecision($refund, $by);
+            [$locked, $payment] = $this->lockForDecision($refund, $by);
+
+            // Defence in depth: a requested refund already reserves its amount, so this only
+            // fails if a raw write ever slipped past request(). Never approve more than was paid.
+            $approved = RefundAmounts::forPayment($payment)['approved'];
+            if ($approved + (int) $locked->amount_paise > (int) $payment->amount_paise) {
+                throw RefundConflict::exceedsPayment();
+            }
 
             $locked->forceFill([
                 'status' => RefundStatus::Approved,
@@ -123,7 +130,7 @@ class RefundService
         $note = $this->text($note, 'decision_note');
 
         return DB::transaction(function () use ($refund, $by, $note) {
-            $locked = $this->lockForDecision($refund, $by);
+            [$locked] = $this->lockForDecision($refund, $by);
 
             $locked->forceFill([
                 'status' => RefundStatus::Rejected,
@@ -156,13 +163,15 @@ class RefundService
      * Lock invoice -> payment -> refund, then check segregation of duties and
      * state on the locked refund row. Identifiers come from the stored row,
      * re-read under the lock, never from the caller's model or request data.
+     *
+     * @return array{0: Refund, 1: Payment}
      */
-    private function lockForDecision(Refund $refund, User $by): Refund
+    private function lockForDecision(Refund $refund, User $by): array
     {
         $stored = Refund::acrossBranches()->whereKey($refund->getKey())->firstOrFail();
 
         $invoice = $this->lockInvoice((int) $stored->invoice_id, $by);
-        $this->lockPayment((int) $stored->payment_id, $invoice, $by);
+        $payment = $this->lockPayment((int) $stored->payment_id, $invoice, $by);
 
         $locked = Refund::acrossBranches()
             ->whereKey($stored->getKey())
@@ -188,7 +197,7 @@ class RefundService
             throw RefundConflict::invoiceNotIssued();
         }
 
-        return $locked;
+        return [$locked, $payment];
     }
 
     private function lockInvoice(int $invoiceId, User $by): Invoice

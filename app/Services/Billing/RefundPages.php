@@ -9,6 +9,7 @@ use App\Models\Refund;
 use App\Models\User;
 use App\Policies\RefundPolicy;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Route;
 
 /**
  * Read side for the refunds screens. Branch scoping comes from the models'
@@ -58,6 +59,7 @@ class RefundPages
                     'id' => (string) $r->invoice_id,
                     'invoice_no' => $r->invoice?->invoice_no,
                     'total_paise' => (int) $r->invoice?->total_paise,
+                    'show_url' => self::invoiceUrl((int) $r->invoice_id),
                 ],
                 'patient' => ['uhid' => $r->invoice?->patient?->uhid, 'name' => $r->invoice?->patient?->name],
                 'payment' => [
@@ -107,6 +109,12 @@ class RefundPages
                 'payment' => ['id' => (string) $r->payment_id, 'receipt_no' => $r->payment?->receipt_no],
             ])->values()->all(),
         ];
+    }
+
+    /** Link to billing-core's invoice page, once that route exists (null until then). */
+    public static function invoiceUrl(int $invoiceId): ?string
+    {
+        return Route::has('billing.invoices.show') ? route('billing.invoices.show', $invoiceId, absolute: false) : null;
     }
 
     /** @return array<string, mixed> */
