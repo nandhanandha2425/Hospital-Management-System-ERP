@@ -5,6 +5,7 @@ use App\Enums\InvoiceStatus;
 use App\Enums\LabItemStatus;
 use App\Models\Dispensing;
 use App\Models\DispensingItem;
+use App\Models\Encounter;
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
 use App\Models\LabOrder;
@@ -14,6 +15,7 @@ use App\Models\PrescriptionItem;
 use App\Models\ServicePrice;
 use App\Services\Billing\InvoiceBuilder;
 use App\Services\Billing\InvoiceService;
+use App\Services\Opd\OpdClock;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -304,6 +306,10 @@ it('finds encounters to bill by UHID or token, billable ones first', function ()
 
     $this->get(route('billing.invoices.create-for-encounter', ['q' => $unsigned->patient->uhid]))
         ->assertInertia(fn (Assert $page) => $page->has('encounters', 1)->where('encounters.0.id', $unsigned->id));
-    $this->get(route('billing.invoices.create-for-encounter', ['q' => 'T-'.$billable->token_no]))
-        ->assertInertia(fn (Assert $page) => $page->where('encounters.0.id', $billable->id));
+    $clock = app(OpdClock::class);
+    Encounter::query()->whereKey($billable->id)->update(['token_no' => 7, 'token_date' => $clock->storedDate($clock->today())]);
+    foreach (['T-07', 't7', '7'] as $token) {
+        $this->get(route('billing.invoices.create-for-encounter', ['q' => $token]))
+            ->assertInertia(fn (Assert $page) => $page->has('encounters', 1)->where('encounters.0.id', $billable->id)->where('encounters.0.token', 'T-07'));
+    }
 });
