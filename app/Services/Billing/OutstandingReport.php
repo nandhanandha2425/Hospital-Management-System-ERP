@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  * with the age of each invoice in days (from the hospital-local issue date)
  * and the buckets 0-30, 31-60 and 61+ days.
  *
- * MONEY PARITY: the per-invoice figures below MUST equal billing-core's
+ * MONEY: every per-invoice figure comes from billing-core's
  * `App\Services\Billing\InvoiceTotals` (docs/phase3-contract.md, Money):
  *
  *   paid     = sum(payments.amount_paise)
@@ -23,9 +23,9 @@ use Illuminate\Support\Facades\DB;
  *   net_paid = paid - refunded
  *   balance  = total_paise - net_paid
  *
- * They are computed here only because InvoiceTotals is built in parallel on
- * another branch. The integrator swaps these sums for InvoiceTotals and keeps
- * tests/Feature/Refunds/OutstandingReportTest.php as the parity test.
+ * The SQL below only pre-filters candidate invoices with the same condition so
+ * the report does not load every issued invoice; InvoiceTotals has the final
+ * word (an invoice it says is settled is dropped).
  *
  * Patient fields: UHID and name only (no phone, no address). Branch scoping
  * comes from the Invoice model's global scope.
@@ -46,19 +46,17 @@ class OutstandingReport
         $today = CarbonImmutable::parse($this->clock->today(), $this->clock->timezone())->startOfDay();
 
         $invoices = $this->query($uhid)->get();
+        $totals = InvoiceTotals::forInvoices($invoices);
 
         $buckets = ['0_30' => 0, '31_60' => 0, '61_plus' => 0];
         $patients = [];
 
         foreach ($invoices as $invoice) {
-            $total = (int) $invoice->total_paise;
-            $paid = (int) $invoice->getAttribute('paid_paise');
-            $refunded = (int) $invoice->getAttribute('refunded_paise');
-            $netPaid = $paid - $refunded;
-            $balance = $total - $netPaid;
+            $money = $totals[$invoice->id];
+            $balance = $money->balance();
 
             if ($balance <= 0) {
-                continue; // the SQL filter already excludes these; kept as a guard
+                continue; // the SQL pre-filter already excludes these; InvoiceTotals decides
             }
 
             $issuedDay = $invoice->issued_at
@@ -86,10 +84,10 @@ class OutstandingReport
                 'issued_at' => $invoice->issued_at?->toIso8601String(),
                 'age_days' => $age,
                 'bucket' => $bucket,
-                'total_paise' => $total,
-                'paid_paise' => $paid,
-                'refunded_paise' => $refunded,
-                'net_paid_paise' => $netPaid,
+                'total_paise' => $money->total,
+                'paid_paise' => $money->paid,
+                'refunded_paise' => $money->refunded,
+                'net_paid_paise' => $money->netPaid(),
                 'balance_paise' => $balance,
             ];
         }
@@ -139,9 +137,7 @@ class OutstandingReport
             ->where('refunds.status', RefundStatus::Approved->value);
 
         $query = Invoice::query()
-            ->select(['invoices.id', 'invoices.branch_id', 'invoices.patient_id', 'invoices.invoice_no', 'invoices.total_paise', 'invoices.issued_at'])
-            ->selectSub($paid, 'paid_paise')
-            ->selectSub($refunded, 'refunded_paise')
+            ->select(['invoices.id', 'invoices.branch_id', 'invoices.patient_id', 'invoices.invoice_no', 'invoices.subtotal_paise', 'invoices.discount_paise', 'invoices.total_paise', 'invoices.issued_at'])
             ->where('invoices.status', InvoiceStatus::Issued->value)
             ->whereRaw(
                 '(invoices.total_paise + ('.$refunded->toSql().')) > ('.$paid->toSql().')',
