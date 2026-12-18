@@ -81,6 +81,7 @@ class OutstandingReport
             $patients[$patientId]['invoices'][] = [
                 'id' => (string) $invoice->id,
                 'invoice_no' => $invoice->invoice_no,
+                'show_url' => RefundPages::invoiceUrl((int) $invoice->id),
                 'issued_at' => $invoice->issued_at?->toIso8601String(),
                 'age_days' => $age,
                 'bucket' => $bucket,
