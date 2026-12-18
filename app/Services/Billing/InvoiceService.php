@@ -4,9 +4,11 @@ namespace App\Services\Billing;
 
 use App\Enums\InvoiceItemKind;
 use App\Enums\InvoiceStatus;
+use App\Enums\LabItemStatus;
 use App\Models\Encounter;
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
+use App\Models\LabOrderItem;
 use App\Models\Payment;
 use App\Models\User;
 use Closure;
@@ -17,7 +19,8 @@ use Illuminate\Validation\ValidationException;
 /**
  * Invoice lifecycle: draft (editable) -> issued (frozen, numbered) -> cancelled.
  * Every write locks the invoice row; adding source lines also locks the encounter
- * row so a source can never land on two non-cancelled invoices.
+ * row so a source can never land on two non-cancelled invoices. When both are
+ * locked the order is always encounter first, then invoice (no lock-order deadlocks).
  * Audit metadata holds ids, counts and paise only (no names, no line text).
  */
 class InvoiceService
@@ -63,13 +66,15 @@ class InvoiceService
     /** @param  list<string>  $sourceKeys */
     public function addSources(User $actor, Invoice $invoice, array $sourceKeys): void
     {
+        Gate::forUser($actor)->authorize('update', $invoice);
         if ($invoice->encounter_id === null) {
             throw ValidationException::withMessages(['sources' => 'This invoice is not linked to a visit.']);
         }
-        $this->editDraft($actor, $invoice, function (Invoice $locked) use ($sourceKeys) {
-            $encounter = Encounter::query()->lockForUpdate()->findOrFail($locked->encounter_id);
-            $this->insertSources($locked, $encounter, $sourceKeys);
-        });
+        DB::transaction(function () use ($invoice, $sourceKeys) {
+            // Lock order is always encounter, then invoice (as in createForEncounter and PaymentService).
+            $encounter = Encounter::query()->lockForUpdate()->findOrFail($invoice->encounter_id);
+            $this->insertSources($this->lockDraft($invoice), $encounter, $sourceKeys);
+        }, 3);
     }
 
     public function addOtherLine(User $actor, Invoice $invoice, string $description, int $quantity, int $unitPricePaise): void
@@ -145,6 +150,11 @@ class InvoiceService
             if ($locked->total_paise <= 0) {
                 throw ValidationException::withMessages(['invoice' => 'The total is zero. Use the fee waiver instead of a full discount.']);
             }
+            // A lab test cancelled after it was put on this draft must not be billed.
+            $labIds = $locked->items()->where('source_type', InvoiceBuilder::SOURCE_LAB)->pluck('source_id');
+            if ($labIds->isNotEmpty() && LabOrderItem::query()->whereIn('id', $labIds)->where('status', LabItemStatus::Cancelled->value)->exists()) {
+                throw ValidationException::withMessages(['invoice' => 'A lab test on this invoice was cancelled. Remove its line before issuing.']);
+            }
             $locked->forceFill([
                 'invoice_no' => $this->numbers->next((int) $locked->branch_id, NumberSequence::INVOICE),
                 'status' => InvoiceStatus::Issued,
@@ -191,13 +201,18 @@ class InvoiceService
     private function editDraft(User $actor, Invoice $invoice, Closure $change): void
     {
         Gate::forUser($actor)->authorize('update', $invoice);
-        DB::transaction(function () use ($invoice, $change) {
-            $locked = Invoice::query()->lockForUpdate()->findOrFail($invoice->id);
-            if ($locked->status !== InvoiceStatus::Draft) {
-                throw ValidationException::withMessages(['invoice' => 'Only a draft invoice can be changed.']);
-            }
-            $change($locked);
-        }, 3);
+        DB::transaction(fn () => $change($this->lockDraft($invoice)), 3);
+    }
+
+    /** Locks the invoice row (inside the caller's transaction) and requires it to still be a draft. */
+    private function lockDraft(Invoice $invoice): Invoice
+    {
+        $locked = Invoice::query()->lockForUpdate()->findOrFail($invoice->id);
+        if ($locked->status !== InvoiceStatus::Draft) {
+            throw ValidationException::withMessages(['invoice' => 'Only a draft invoice can be changed.']);
+        }
+
+        return $locked;
     }
 
     /** @param  list<string>  $keys */

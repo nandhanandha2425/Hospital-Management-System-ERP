@@ -18,7 +18,7 @@ it('sends each role to its home after login', function (array $roles, string $pa
     'lab technician' => [['lab_technician'], '/dashboards/lab'],
     'senior lab technician (bundle is not a role)' => [['lab_technician', 'senior_lab_technician'], '/dashboards/lab'],
     'pharmacist' => [['pharmacist'], '/dashboards/pharmacy'],
-    'billing (later phase)' => [['billing'], '/dashboard'],
+    'billing' => [['billing'], '/dashboards/billing'],
     'no role' => [[], '/dashboard'],
     'several roles' => [['doctor', 'admin'], '/home/roles'],
 ]);

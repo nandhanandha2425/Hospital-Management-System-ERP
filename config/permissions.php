@@ -162,7 +162,7 @@ return [
 
         'billing' => [
             'label' => 'Billing',
-            'home' => null, // billing dashboard is a later phase
+            'home' => 'dashboard.billing',
             'permissions' => [
                 'patients.view',
                 'appointments.view',
