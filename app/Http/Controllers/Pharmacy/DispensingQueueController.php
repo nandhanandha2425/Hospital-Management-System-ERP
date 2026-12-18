@@ -17,7 +17,6 @@ class DispensingQueueController extends Controller
         return Inertia::render('hms/pharmacy/DispenseQueue', [
             'prescriptions' => $pages->queue($data['q'] ?? null),
             'search' => $data['q'] ?? '',
-            'queueDays' => DispensePages::QUEUE_DAYS,
         ]);
     }
 }

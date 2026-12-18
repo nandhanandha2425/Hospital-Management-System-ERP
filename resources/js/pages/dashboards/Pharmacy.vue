@@ -8,6 +8,7 @@ defineProps<{ stats: { low_stock: number; expiring_30: number; expired_with_stoc
 <template>
     <DashboardPlaceholder title="Pharmacy" href="/dashboards/pharmacy" description="Stock and prescriptions across your branches">
         <div class="flex flex-wrap gap-4">
+            <TextLink href="/pharmacy/queue">Dispense queue</TextLink>
             <TextLink href="/pharmacy/stock">Stock list</TextLink>
             <TextLink href="/pharmacy/stock/expiry">Expiry report</TextLink>
             <TextLink href="/pharmacy/stock/receive">Receive a batch</TextLink>

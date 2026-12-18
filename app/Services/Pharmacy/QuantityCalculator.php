@@ -40,7 +40,7 @@ final class QuantityCalculator
 
         $total = (int) ceil(round($count * $perDay * $durationDays, 6));
 
-        return $total >= 1 && $total <= self::MAX ? $total : null;
+        return $total >= 1 ? $total : null;
     }
 
     public function doseCount(?string $dose): ?float

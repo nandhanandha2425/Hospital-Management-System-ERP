@@ -25,11 +25,6 @@ class DispensePages
     /** Batches expiring within this many days are flagged "near expiry". */
     public const NEAR_EXPIRY_DAYS = 90;
 
-    /** Prescriptions older than this drop out of the queue (still reachable from the patient record). */
-    public const QUEUE_DAYS = 30;
-
-    public const QUEUE_LIMIT = 200;
-
     public function __construct(
         private readonly DispensingService $dispensing,
         private readonly OpdClock $clock,
@@ -41,8 +36,6 @@ class DispensePages
         $search = trim((string) $search);
         $prescriptions = Prescription::query()
             ->where('status', PrescriptionStatus::Active)
-            ->where('created_at', '>=', now()->subDays(self::QUEUE_DAYS))
-            ->whereHas('consultation', fn (Builder $q) => $q->where('status', 'signed'))
             ->when($search !== '', function (Builder $query) use ($search) {
                 $query->where(function (Builder $q) use ($search) {
                     $q->whereHas('patient', fn (Builder $p) => $p->where('uhid', 'like', $search.'%'));
@@ -54,7 +47,6 @@ class DispensePages
             ->with(['patient:id,uhid,dob,age_years_approx,gender,created_at', 'doctor:id,name', 'encounter:id,token_no,token_date'])
             ->withCount('items')
             ->orderBy('created_at')->orderBy('id')
-            ->limit(self::QUEUE_LIMIT)
             ->get();
 
         $statuses = $this->dispensing->statuses($prescriptions);
@@ -96,6 +88,9 @@ class DispensePages
                 'blocked_reason' => $this->dispensing->blockedReason($prescription),
                 'patient' => [...$this->patientSummary($prescription->patient), 'name' => $prescription->patient?->name],
             ],
+            'catalogue' => $items->contains(fn (PrescriptionItem $item) => $this->dispensing->medicineId($item) === null)
+                ? Medicine::query()->where('branch_id', $prescription->branch_id)->where('is_active', true)->orderBy('name')->get(['id', 'name', 'strength', 'form'])
+                : [],
             'items' => $items->map(function (PrescriptionItem $item) use ($dispensed, $medicines, $batches, $today) {
                 $medicineId = $this->dispensing->medicineId($item);
                 $medicine = $medicineId === null ? null : $medicines->get($medicineId);

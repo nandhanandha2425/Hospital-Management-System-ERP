@@ -72,6 +72,9 @@ class DispensingService
                 if ($medicineId === null) {
                     throw ValidationException::withMessages(["{$key}.quantity" => 'Map this free-text line to a catalogue medicine before dispensing it.']);
                 }
+                if (isset($line['medicine_id']) && (int) $line['medicine_id'] !== $medicineId) {
+                    throw ValidationException::withMessages(["{$key}.medicine_id" => 'The catalogue mapping changed. Refresh and review the medicine before dispensing.']);
+                }
                 $medicine = Medicine::query()->where('branch_id', $locked->branch_id)->find($medicineId);
                 if ($medicine === null) {
                     throw ValidationException::withMessages(["{$key}.quantity" => 'The medicine is not in this branch catalogue.']);
