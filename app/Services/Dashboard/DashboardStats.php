@@ -14,6 +14,7 @@ use App\Models\Patient;
 use App\Models\User;
 use App\Services\Opd\OpdClock;
 use App\Services\Opd\QueueService;
+use App\Services\Pharmacy\StockReport;
 use App\Services\Vitals\VitalsQueue;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -143,6 +144,23 @@ class DashboardStats
             'urgent' => $open->whereHas('order', fn ($q) => $q->where('priority', 'urgent'))->count(),
         ];
     }
+
+    /* ---- Pharmacy stock workstream (docs/pharmacy-stock.md) ---- */
+
+    /** @return array<string, int> */
+    public function pharmacy(): array
+    {
+        $report = app(StockReport::class);
+
+        return [
+            'low_stock' => $report->lowStockCount(),
+            'expiring_30' => $report->expiringBatches(30)->count(),
+            'expired_with_stock' => $report->expiredBatches()->count(),
+            'awaiting_dispense' => $report->prescriptionsWaiting(),
+        ];
+    }
+
+    /* ---- end pharmacy stock ---- */
 
     /** @return Builder<Encounter> */
     private function todayEncounters(): Builder

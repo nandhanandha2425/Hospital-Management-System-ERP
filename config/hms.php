@@ -36,6 +36,14 @@ return [
     */
     'enforce_two_factor' => (bool) env('HMS_ENFORCE_TWO_FACTOR', true),
 
+    /*
+    | Pharmacy: a medicine is flagged "low stock" when its unexpired on-hand quantity
+    | (across active batches) is below this many units.
+    */
+    'pharmacy' => [
+        'low_stock_threshold' => (int) env('HMS_LOW_STOCK_THRESHOLD', 20),
+    ],
+
     /* TOTP issuer name shown in the authenticator app. */
     'two_factor_issuer' => env('HMS_TWO_FACTOR_ISSUER', 'Hospital ERP'),
 ];
