@@ -6,11 +6,13 @@ use App\Enums\AppointmentStatus;
 use App\Enums\EncounterSource;
 use App\Enums\EncounterStatus;
 use App\Enums\LabItemStatus;
+use App\Enums\RefundStatus;
 use App\Models\Appointment;
 use App\Models\AuditLog;
 use App\Models\Encounter;
 use App\Models\LabOrderItem;
 use App\Models\Patient;
+use App\Models\Refund;
 use App\Models\User;
 use App\Services\Opd\OpdClock;
 use App\Services\Opd\QueueService;
@@ -127,8 +129,26 @@ class DashboardStats
             // Doctor, billing and admin accounts that have not finished two-factor setup.
             'two_factor_pending' => $active->filter(fn (User $u) => $u->requiresTwoFactor() && ! $u->hasTwoFactorEnabled())->count(),
             'audit_events_today' => AuditLog::query()->whereBetween('occurred_at', [$from, $to])->count(),
+            'refunds_awaiting_approval' => $this->adminRefunds($admin),
         ];
     }
+
+    /* ---- Refunds workstream (docs/refunds.md) ---- */
+
+    /** Requested refunds in the user's branches that this user may decide (their own requests excluded). */
+    public function adminRefunds(User $user): int
+    {
+        if (! $user->hasPermission('billing.refunds.approve')) {
+            return 0;
+        }
+
+        return Refund::query()
+            ->where('status', RefundStatus::Requested->value)
+            ->where('requested_by', '!=', $user->getKey())
+            ->count();
+    }
+
+    /* ---- end refunds ---- */
 
     public function lab(): array
     {
