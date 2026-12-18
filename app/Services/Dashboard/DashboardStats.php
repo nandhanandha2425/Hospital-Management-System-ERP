@@ -116,6 +116,7 @@ class DashboardStats
             'waiting_for_vitals' => count($this->vitals->entriesFor($nurse)),
             'in_consult' => (clone $today)->where('status', EncounterStatus::InConsult->value)->count(),
             'checked_in_today' => (clone $today)->count(),
+            'samples_to_collect' => LabOrderItem::query()->where('status', 'ordered')->count(),
         ];
     }
 

@@ -11,3 +11,12 @@ it('derives the total supply or requests manual confirmation', function ($dose, 
     ['1 tab', 'variable', 3, null], ['1/0 tab', 'BD', 3, null], ['1 tab', 'BD', null, null],
     ['1 tablet', 'QID', 300, 1200],
 ]);
+
+it('reads plain-English frequencies doctors type', function () {
+    $calc = new QuantityCalculator;
+
+    expect($calc->prescribed('1 tablet', 'twice daily', 10))->toBe(20)
+        ->and($calc->prescribed('1 tablet', 'Once a day', 5))->toBe(5)
+        ->and($calc->prescribed('2 tablets', 'three times a day', 3))->toBe(18)
+        ->and($calc->prescribed('1 tablet', 'every now and then', 3))->toBeNull();
+});

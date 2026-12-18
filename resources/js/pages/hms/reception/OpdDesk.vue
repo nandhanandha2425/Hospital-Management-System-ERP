@@ -259,6 +259,9 @@ const summaryLine = (q: DoctorQueue) =>
                                             <LogIn aria-hidden="true" />
                                             Check in
                                         </Button>
+                                        <span v-if="permissions.check_in && !canCheckIn(a)" class="text-xs text-muted-foreground">
+                                            Check-in opens {{ formatTime(a.check_in_opens_at) }}
+                                        </span>
                                         <Button
                                             v-if="a.is_overdue && permissions.mark_no_show"
                                             type="button"

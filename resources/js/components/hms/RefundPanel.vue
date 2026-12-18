@@ -19,7 +19,7 @@ import { computed, onMounted, ref, watch } from 'vue';
  * allowed (`can_request`, `can_decide`); the server re-checks every action, including that the approver
  * is not the requester. Never logs payloads.
  */
-const props = defineProps<{ invoiceId: string }>();
+const props = defineProps<{ invoiceId: string; refreshKey?: number }>();
 
 const state = ref<'loading' | 'ready' | 'error' | 'forbidden'>('loading');
 const data = ref<PanelResponse | null>(null);
@@ -132,6 +132,8 @@ async function reject(note: string) {
 
 onMounted(load);
 watch(() => props.invoiceId, load);
+// A new payment on the invoice changes its balance: reload so the new receipt can be refunded without pressing Refresh.
+watch(() => props.refreshKey, load);
 </script>
 
 <template>

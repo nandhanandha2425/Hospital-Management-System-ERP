@@ -9,7 +9,7 @@ namespace App\Services\Pharmacy;
  *
  * - dose_count: the leading number of the dose ("1 tablet" = 1, "1/2 tab" = 0.5, "2" = 2). A dose measured
  *   in a volume or weight ("5 ml", "10 drops", "500 mg") is not a count of units and returns null.
- * - doses_per_day: "OD" 1, "BD"/"BID" 2, "TDS"/"TID" 3, "QID"/"QDS" 4, "HS" 1, "SOS"/"PRN" 1 (the cap for
+ * - doses_per_day: plain words ("twice daily", "three times a day") or "OD" 1, "BD"/"BID" 2, "TDS"/"TID" 3, "QID"/"QDS" 4, "HS" 1, "SOS"/"PRN" 1 (the cap for
  *   an as-needed line is one dose a day for the duration), or a slot pattern "1-0-1" / "1-1-1-1" / "1/2-0-1"
  *   where the slots are added up ("1-0-1" = 2, "2-0-2" = 4).
  */
@@ -22,6 +22,15 @@ final class QuantityCalculator
         'BD' => 2, 'BID' => 2,
         'TDS' => 3, 'TID' => 3,
         'QID' => 4, 'QDS' => 4,
+    ];
+
+    /** Plain-English frequencies doctors type, after lower-casing and collapsing spaces. */
+    private const WORDS = [
+        'once daily' => 1, 'once a day' => 1, 'one time a day' => 1, 'daily' => 1, 'every day' => 1,
+        'at night' => 1, 'at bedtime' => 1, 'bedtime' => 1,
+        'twice daily' => 2, 'twice a day' => 2, 'two times a day' => 2, '2 times a day' => 2,
+        'thrice daily' => 3, 'three times daily' => 3, 'three times a day' => 3, '3 times a day' => 3,
+        'four times daily' => 4, 'four times a day' => 4, '4 times a day' => 4,
     ];
 
     /** Units that are counted one by one. Anything else after the number makes the dose unparseable. */
@@ -60,6 +69,10 @@ final class QuantityCalculator
 
     public function dosesPerDay(?string $frequency): ?float
     {
+        $plain = strtolower(trim((string) preg_replace('/\s+/', ' ', (string) $frequency)));
+        if (isset(self::WORDS[$plain])) {
+            return (float) self::WORDS[$plain];
+        }
         $frequency = strtoupper(trim((string) $frequency));
         if ($frequency === '') {
             return null;

@@ -28,7 +28,7 @@ defineProps<{
             <StatCard label="Waiting" :value="stats.waiting" href="/opd/queue" />
             <StatCard label="In consultation" :value="stats.in_consult" href="/opd/queue" />
             <StatCard label="Completed" :value="stats.completed" />
-            <StatCard v-if="stats.results_ready !== undefined" label="Results ready" :value="stats.results_ready" />
+            <StatCard v-if="stats.results_ready !== undefined" label="Results ready" :value="stats.results_ready" href="/opd/queue" />
         </div>
 
         <section class="mt-6 max-w-xl rounded-lg border p-4" aria-labelledby="next-heading">
@@ -37,6 +37,7 @@ defineProps<{
                 {{ stats.next.token }} · {{ stats.next.patient }}
                 <span class="text-sm font-normal text-muted-foreground">waiting {{ stats.next.waiting_minutes }} min</span>
             </p>
+            <p v-if="stats.next" class="mt-2 text-sm"><TextLink href="/opd/queue">Go to my queue and see this patient</TextLink></p>
             <p v-else class="mt-1 text-sm text-muted-foreground">No one is waiting.</p>
         </section>
     </DashboardPlaceholder>

@@ -73,6 +73,8 @@ function recordPayment() {
         onSuccess: () => {
             pay.reset('reference');
             pay.idempotency_key = newKey();
+            // Suggest what is still owed, not the amount just paid.
+            pay.amount = paiseToRupeeInput(Math.max(0, props.invoice.balance_paise));
         },
     });
 }
@@ -192,7 +194,7 @@ function cancel(reason: string) {
             </form>
         </section>
 
-        <RefundPanel v-if="invoice.status === 'issued'" :invoice-id="String(invoice.id)" />
+        <RefundPanel v-if="invoice.status === 'issued'" :invoice-id="String(invoice.id)" :refresh-key="invoice.balance_paise" />
 
         <ReasonDialog
             v-model:open="cancelOpen"

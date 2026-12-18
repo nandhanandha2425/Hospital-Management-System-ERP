@@ -4,7 +4,20 @@ import NavUser from '@/components/NavUser.vue';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { type NavItem, type SharedData } from '@/types';
 import { Link, usePage } from '@inertiajs/vue3';
-import { Activity, CalendarClock, CalendarDays, ClipboardList, LayoutGrid, UserRound, Users } from 'lucide-vue-next';
+import {
+    Activity,
+    CalendarClock,
+    CalendarDays,
+    ClipboardCheck,
+    ClipboardList,
+    FlaskConical,
+    LayoutGrid,
+    Pill,
+    Receipt,
+    Undo2,
+    UserRound,
+    Users,
+} from 'lucide-vue-next';
 import { computed } from 'vue';
 import AppLogo from './AppLogo.vue';
 
@@ -19,6 +32,14 @@ const mainNavItems = computed<NavItem[]>(() => {
         { title: 'Appointments', href: '/appointments', icon: CalendarDays, permission: 'appointments.view' },
         { title: doctor ? 'My queue' : 'OPD desk', href: doctor ? '/opd/queue' : '/opd/desk', icon: ClipboardList, permission: 'queue.view' },
         { title: 'Vitals queue', href: '/vitals/queue', icon: Activity, permission: 'vitals.view' },
+        { title: 'Lab worklist', href: '/lab/worklist', icon: FlaskConical, permission: 'lab.samples.collect' },
+        { title: 'Result entry', href: '/lab-results/entry', icon: ClipboardList, permission: 'lab.results.enter' },
+        { title: 'Approve results', href: '/lab-results/approvals', icon: ClipboardCheck, permission: 'lab.results.approve' },
+        { title: 'Dispense queue', href: '/pharmacy/queue', icon: Pill, permission: 'prescriptions.dispense' },
+        { title: 'Stock', href: '/pharmacy/stock', icon: Pill, permission: 'pharmacy.stock.view' },
+        { title: 'Invoices', href: '/billing/invoices', icon: Receipt, permission: 'billing.invoices.view' },
+        { title: 'Refunds', href: '/billing/refunds', icon: Undo2, permission: 'billing.refunds.request' },
+        { title: 'Refunds to approve', href: '/billing/refunds?status=requested', icon: Undo2, permission: 'billing.refunds.approve' },
         { title: 'Staff accounts', href: '/admin/users', icon: Users, permission: 'users.manage' },
         { title: 'Doctor schedules', href: '/admin/doctor-schedules', icon: CalendarClock, permission: 'users.manage' },
     ];
