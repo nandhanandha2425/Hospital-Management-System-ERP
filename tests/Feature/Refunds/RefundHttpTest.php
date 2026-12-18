@@ -5,6 +5,7 @@ use App\Enums\RefundStatus;
 use App\Models\AuditLog;
 use App\Models\Refund;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 
 require_once __DIR__.'/helpers.php';
@@ -15,7 +16,7 @@ beforeEach(function () {
     $this->payment = refundPayment($this->invoice, 50000);
 });
 
-function postRefund($user, $payment, array $body = []): Illuminate\Testing\TestResponse
+function postRefund($user, $payment, array $body = []): TestResponse
 {
     return test()->actingAs($user)->postJson(route('billing.refunds.store', $payment), [
         'amount_paise' => 10000,

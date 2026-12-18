@@ -79,7 +79,8 @@ async function send(url: string, body: Record<string, unknown>): Promise<boolean
             formErrors.value = Object.fromEntries(Object.entries(payload.errors as Record<string, string[]>).map(([k, v]) => [k, v[0]]));
             failure.value = Object.values(formErrors.value)[0] ?? 'Check the form.';
         } else if (response.status === 403) {
-            failure.value = payload.message && payload.message !== 'This action is unauthorized.' ? payload.message : 'You are not allowed to do this.';
+            failure.value =
+                payload.message && payload.message !== 'This action is unauthorized.' ? payload.message : 'You are not allowed to do this.';
         } else {
             failure.value = payload.message ?? `The request failed (${response.status}).`;
         }
@@ -133,8 +134,12 @@ watch(() => props.invoiceId, load);
     <Card aria-labelledby="refunds-heading">
         <CardHeader class="flex flex-row items-start justify-between gap-3 space-y-0">
             <div>
-                <CardTitle id="refunds-heading" class="flex items-center gap-2 text-base"> <Undo2 class="size-4" aria-hidden="true" /> Refunds </CardTitle>
-                <CardDescription>A refund is paid out only after a second person approves it. The requester can never approve their own request.</CardDescription>
+                <CardTitle id="refunds-heading" class="flex items-center gap-2 text-base">
+                    <Undo2 class="size-4" aria-hidden="true" /> Refunds
+                </CardTitle>
+                <CardDescription
+                    >A refund is paid out only after a second person approves it. The requester can never approve their own request.</CardDescription
+                >
             </div>
             <Button type="button" variant="outline" size="sm" :disabled="state === 'loading' || busy" @click="load">
                 <RefreshCw class="size-4" aria-hidden="true" /> Refresh
@@ -146,11 +151,18 @@ watch(() => props.invoiceId, load);
                 <p v-if="state === 'loading'" class="text-sm text-muted-foreground">Loading refunds…</p>
                 <p v-else-if="state === 'forbidden'" class="text-sm text-muted-foreground">You do not have access to refunds for this invoice.</p>
                 <p v-else-if="state === 'error'" class="text-sm text-destructive">Refunds could not be loaded. Try Refresh.</p>
-                <p v-if="notice" class="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">
+                <p
+                    v-if="notice"
+                    class="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100"
+                >
                     {{ notice }}
                 </p>
             </div>
-            <p v-if="failure" role="alert" class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900 dark:bg-red-950 dark:text-red-100">
+            <p
+                v-if="failure"
+                role="alert"
+                class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900 dark:bg-red-950 dark:text-red-100"
+            >
                 {{ failure }}
             </p>
 
@@ -192,7 +204,12 @@ watch(() => props.invoiceId, load);
                     </div>
                 </section>
 
-                <form v-if="requestable.length" class="grid gap-3 rounded-md border p-3" :aria-labelledby="`${uid}-title`" @submit.prevent="submitRequest">
+                <form
+                    v-if="requestable.length"
+                    class="grid gap-3 rounded-md border p-3"
+                    :aria-labelledby="`${uid}-title`"
+                    @submit.prevent="submitRequest"
+                >
                     <h3 :id="`${uid}-title`" class="text-sm font-semibold">Request a refund</h3>
                     <div class="grid gap-3 sm:grid-cols-2">
                         <FormField :id="`${uid}-payment`" label="Payment" required :error="formErrors.payment">
@@ -213,7 +230,15 @@ watch(() => props.invoiceId, load);
                         >
                             <template #default="{ id, aria }">
                                 <div class="flex gap-2">
-                                    <Input :id="id" v-model="amount" v-bind="aria" inputmode="decimal" autocomplete="off" placeholder="0.00" :class="touchInput" />
+                                    <Input
+                                        :id="id"
+                                        v-model="amount"
+                                        v-bind="aria"
+                                        inputmode="decimal"
+                                        autocomplete="off"
+                                        placeholder="0.00"
+                                        :class="touchInput"
+                                    />
                                     <Button
                                         v-if="selected"
                                         type="button"
@@ -226,7 +251,13 @@ watch(() => props.invoiceId, load);
                             </template>
                         </FormField>
                     </div>
-                    <FormField :id="`${uid}-reason`" label="Reason" required hint="At least 5 characters. Saved in the audit log." :error="formErrors.reason">
+                    <FormField
+                        :id="`${uid}-reason`"
+                        label="Reason"
+                        required
+                        hint="At least 5 characters. Saved in the audit log."
+                        :error="formErrors.reason"
+                    >
                         <template #default="{ id, aria }">
                             <textarea :id="id" v-model="reason" v-bind="aria" rows="2" maxlength="255" :class="textareaClass" />
                         </template>
@@ -259,9 +290,14 @@ watch(() => props.invoiceId, load);
                             </p>
                             <div v-if="r.can_decide" class="flex flex-wrap gap-2 pt-1">
                                 <Button type="button" size="sm" class="min-h-11" :disabled="busy" @click="approving = r">Approve</Button>
-                                <Button type="button" size="sm" variant="outline" class="min-h-11" :disabled="busy" @click="rejecting = r">Reject</Button>
+                                <Button type="button" size="sm" variant="outline" class="min-h-11" :disabled="busy" @click="rejecting = r"
+                                    >Reject</Button
+                                >
                             </div>
-                            <p v-else-if="r.status === 'requested' && r.requested_by_me" class="flex items-center gap-1 text-xs text-muted-foreground">
+                            <p
+                                v-else-if="r.status === 'requested' && r.requested_by_me"
+                                class="flex items-center gap-1 text-xs text-muted-foreground"
+                            >
                                 <UserX class="size-4 shrink-0" aria-hidden="true" /> Waiting for another person to approve.
                             </p>
                         </li>

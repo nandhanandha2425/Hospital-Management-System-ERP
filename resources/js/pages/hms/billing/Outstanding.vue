@@ -149,7 +149,9 @@ function clear() {
                             </th>
                             <td class="px-3 py-2">{{ formatDate(inv.issued_at) }}</td>
                             <td class="px-3 py-2">
-                                <StatusPill :tone="bucketTone[inv.bucket]" :icon="false">{{ inv.age_days }} days ({{ bucketLabel[inv.bucket] }})</StatusPill>
+                                <StatusPill :tone="bucketTone[inv.bucket]" :icon="false"
+                                    >{{ inv.age_days }} days ({{ bucketLabel[inv.bucket] }})</StatusPill
+                                >
                             </td>
                             <td class="px-3 py-2 text-right tabular-nums">{{ formatRupees(inv.total_paise) }}</td>
                             <td class="px-3 py-2 text-right tabular-nums">{{ formatRupees(inv.paid_paise) }}</td>

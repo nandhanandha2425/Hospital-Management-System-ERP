@@ -64,7 +64,12 @@ function approve(decision: ApproveDecision) {
 function reject(note: string) {
     const row = rejecting.value;
     if (!row) return;
-    decide(row, row.reject_url, { decision_note: note }, `Refund of ${formatRupees(row.amount_paise)} on ${row.invoice.invoice_no ?? 'the invoice'} rejected.`);
+    decide(
+        row,
+        row.reject_url,
+        { decision_note: note },
+        `Refund of ${formatRupees(row.amount_paise)} on ${row.invoice.invoice_no ?? 'the invoice'} rejected.`,
+    );
 }
 </script>
 
@@ -148,7 +153,9 @@ function reject(note: string) {
                             <template v-if="row.decided_by">
                                 {{ row.decided_by }}
                                 <span class="block text-xs text-muted-foreground">{{ when(row.decided_at) }}</span>
-                                <span v-if="row.refund_method" class="block text-xs">Refunded by {{ refundMethodLabel[row.refund_method] ?? row.refund_method }}</span>
+                                <span v-if="row.refund_method" class="block text-xs"
+                                    >Refunded by {{ refundMethodLabel[row.refund_method] ?? row.refund_method }}</span
+                                >
                                 <span v-if="row.decision_note" class="block text-xs">Note: {{ row.decision_note }}</span>
                             </template>
                             <span v-else class="text-muted-foreground">Not decided</span>
@@ -173,7 +180,10 @@ function reject(note: string) {
                                     >Reject</Button
                                 >
                             </div>
-                            <p v-else-if="row.status === 'requested' && row.requested_by_me && props.can_approve" class="flex items-center gap-1 text-xs text-muted-foreground">
+                            <p
+                                v-else-if="row.status === 'requested' && row.requested_by_me && props.can_approve"
+                                class="flex items-center gap-1 text-xs text-muted-foreground"
+                            >
                                 <UserX class="size-4 shrink-0" aria-hidden="true" /> You requested this, so someone else must decide it.
                             </p>
                         </td>
