@@ -6,6 +6,7 @@ import { formatDate, formatTime } from '@/components/hms/format';
 import FormField from '@/components/hms/FormField.vue';
 import { formatRupees, invoiceStatusLabel, invoiceStatusTone, paiseToRupeeInput, paymentMethodLabel, rupeesToPaise } from '@/components/hms/money';
 import ReasonDialog from '@/components/hms/ReasonDialog.vue';
+import RefundPanel from '@/components/hms/RefundPanel.vue';
 import StatusPill from '@/components/hms/StatusPill.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -181,8 +182,7 @@ function cancel(reason: string) {
             </form>
         </section>
 
-        <!-- The integrator mounts the refunds workstream's panel here. -->
-        <div id="refunds-panel"></div>
+        <RefundPanel v-if="invoice.status === 'issued'" :invoice-id="String(invoice.id)" />
 
         <ReasonDialog
             v-model:open="cancelOpen"
