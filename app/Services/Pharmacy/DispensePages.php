@@ -34,7 +34,8 @@ class DispensePages
     public function queue(?string $search): array
     {
         $search = trim((string) $search);
-        $prescriptions = Prescription::query()
+        $queue = [];
+        Prescription::query()
             ->where('status', PrescriptionStatus::Active)
             ->when($search !== '', function (Builder $query) use ($search) {
                 $query->where(function (Builder $q) use ($search) {
@@ -47,22 +48,25 @@ class DispensePages
             ->with(['patient:id,uhid,dob,age_years_approx,gender,created_at', 'doctor:id,name', 'encounter:id,token_no,token_date'])
             ->withCount('items')
             ->orderBy('created_at')->orderBy('id')
-            ->get();
+            ->chunk(200, function (Collection $prescriptions) use (&$queue) {
+                $statuses = $this->dispensing->statuses($prescriptions);
 
-        $statuses = $this->dispensing->statuses($prescriptions);
+                $pending = $prescriptions
+                    ->filter(fn (Prescription $p) => $statuses[$p->id] !== PrescriptionDispenseStatus::Complete)
+                    ->map(fn (Prescription $p) => [
+                        'id' => $p->id,
+                        'prescribed_at' => $p->created_at?->toIso8601String(),
+                        'status' => $statuses[$p->id]->value,
+                        'item_count' => (int) $p->items_count,
+                        'doctor' => $p->doctor?->name,
+                        'token_no' => $p->encounter?->token_no,
+                        'token_date' => $p->encounter?->token_date?->toDateString(),
+                        ...$this->patientSummary($p->patient),
+                    ]);
+                array_push($queue, ...$pending->values()->all());
+            });
 
-        return $prescriptions
-            ->filter(fn (Prescription $p) => $statuses[$p->id] !== PrescriptionDispenseStatus::Complete)
-            ->map(fn (Prescription $p) => [
-                'id' => $p->id,
-                'prescribed_at' => $p->created_at?->toIso8601String(),
-                'status' => $statuses[$p->id]->value,
-                'item_count' => (int) $p->items_count,
-                'doctor' => $p->doctor?->name,
-                'token_no' => $p->encounter?->token_no,
-                'token_date' => $p->encounter?->token_date?->toDateString(),
-                ...$this->patientSummary($p->patient),
-            ])->values()->all();
+        return $queue;
     }
 
     /** @return array<string, mixed> */
@@ -132,6 +136,7 @@ class DispensePages
             'prescribed_as' => $line->prescriptionItem->medicine_name,
             'dose' => $line->prescriptionItem->dose,
             'frequency' => $line->prescriptionItem->frequency,
+            'route' => $line->prescriptionItem->route,
             'duration_days' => $line->prescriptionItem->duration_days,
             'instructions' => $line->prescriptionItem->instructions,
             'batch_no' => $line->batch->batch_no,

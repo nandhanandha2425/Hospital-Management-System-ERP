@@ -149,10 +149,11 @@ class DispensingService
             if ($line->medicine_id !== null) {
                 throw ValidationException::withMessages(['medicine_id' => 'This line is already a catalogue medicine.']);
             }
+            $medicine = Medicine::query()->lockForUpdate()->findOrFail($medicine->id);
             if ((int) $medicine->branch_id !== (int) $locked->branch_id || ! $medicine->is_active) {
                 throw ValidationException::withMessages(['medicine_id' => 'Choose an active medicine from this branch catalogue.']);
             }
-            if (DispensingItem::query()->where('prescription_item_id', $line->id)->exists()) {
+            if (DispensingItem::query()->where('prescription_item_id', $line->id)->lockForUpdate()->first(['id']) !== null) {
                 throw ValidationException::withMessages(['medicine_id' => 'This line has already been dispensed and can no longer be re-mapped.']);
             }
 
