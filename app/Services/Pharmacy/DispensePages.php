@@ -37,6 +37,7 @@ class DispensePages
         $queue = [];
         Prescription::query()
             ->where('status', PrescriptionStatus::Active)
+            ->whereNotNull('signed_at')
             ->when($search !== '', function (Builder $query) use ($search) {
                 $query->where(function (Builder $q) use ($search) {
                     $q->whereHas('patient', fn (Builder $p) => $p->where('uhid', 'like', $search.'%'));

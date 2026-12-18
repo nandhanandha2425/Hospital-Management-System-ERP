@@ -34,7 +34,7 @@ class DispensingController extends Controller
     public function store(DispenseRequest $request, Prescription $prescription, DispensingService $service): RedirectResponse
     {
         Gate::authorize('dispense', [Dispensing::class, $prescription]);
-        $dispensing = $service->dispense($request->user(), $prescription, $request->validated('items'));
+        $dispensing = $service->dispense($request->user(), $prescription, $request->validated('items'), $request->validated('idempotency_key'));
 
         return to_route('pharmacy.dispensings.show', $dispensing)->with('status', 'Medicines dispensed.');
     }

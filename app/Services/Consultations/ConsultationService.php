@@ -10,6 +10,7 @@ use App\Models\ConsultationAddendum;
 use App\Models\Encounter;
 use App\Models\User;
 use App\Services\Opd\EncounterStateMachine;
+use App\Services\Prescriptions\PrescriptionService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -160,6 +161,7 @@ class ConsultationService
             ])->save();
 
             $this->machine->complete($encounter, $by);
+            app(PrescriptionService::class)->signAllForConsultation($locked, $by);
 
             audit('consultation.signed', $locked, null, [
                 'encounter_id' => $locked->encounter_id,

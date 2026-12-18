@@ -93,6 +93,9 @@ async function send(url: string, body: Record<string, unknown>): Promise<boolean
     }
 }
 
+// One key per request form: a repeated click can never create a second refund request.
+const requestKey = ref(crypto.randomUUID());
+
 async function submitRequest() {
     const errors: Record<string, string> = {};
     const paise = parseRupeesToPaise(amount.value);
@@ -104,7 +107,8 @@ async function submitRequest() {
     formErrors.value = errors;
     if (Object.keys(errors).length || !selected.value || paise === null) return;
 
-    if (await send(selected.value.request_url, { amount_paise: paise, reason: reason.value.trim() })) {
+    if (await send(selected.value.request_url, { amount_paise: paise, reason: reason.value.trim(), idempotency_key: requestKey.value })) {
+        requestKey.value = crypto.randomUUID();
         notice.value = `Refund of ${formatRupees(paise)} requested. Another person with approval rights must approve it.`;
         amount.value = '';
         reason.value = '';

@@ -105,7 +105,7 @@ class StockReport
     /** Active prescriptions of the branch with no dispensing at all yet. */
     public function prescriptionsWaiting(): int
     {
-        return Prescription::query()->where('status', 'active')
+        return Prescription::query()->where('status', 'active')->whereNotNull('signed_at')
             ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('dispensings')->whereColumn('dispensings.prescription_id', 'prescriptions.id'))
             ->count();
     }

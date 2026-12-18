@@ -118,13 +118,12 @@ it('denies dispensing access to other roles', function (string $role) {
     $this->postJson($this->url.'/dispense', ['items' => [[...$this->line, 'quantity' => 1]]])->assertForbidden();
 })->with(['doctor', 'nurse', 'receptionist', 'lab_technician', 'billing', 'admin']);
 
-it('lists unsigned active prescriptions in chronological order and waits for signing before handover', function () {
-    $draft = Prescription::factory()->create();
+it('keeps unsigned prescriptions out of the queue and refuses to dispense them until the doctor signs', function () {
+    $draft = Prescription::factory()->unsigned()->create();
     $line = PrescriptionItem::factory()->create(['prescription_id' => $draft->id, 'medicine_id' => $this->medicine->id]);
     $this->get('/pharmacy/queue')->assertInertia(fn (Page $page) => $page
-        ->has('prescriptions', 2)
-        ->where('prescriptions.0.id', $this->rx->id)
-        ->where('prescriptions.1.id', $draft->id));
+        ->has('prescriptions', 1)
+        ->where('prescriptions.0.id', $this->rx->id));
     $this->postJson("/pharmacy/prescriptions/{$draft->id}/dispense", [
         'items' => [['prescription_item_id' => $line->id, 'quantity' => 1]],
     ])->assertJsonValidationErrors('prescription');

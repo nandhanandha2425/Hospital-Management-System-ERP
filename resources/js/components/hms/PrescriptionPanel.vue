@@ -14,7 +14,7 @@ type Item = {
     route: string;
     instructions: string | null;
 };
-type Prescription = { id: number; status: string; advice: string | null; items: Item[] };
+type Prescription = { id: number; status: string; signed_at: string | null; advice: string | null; items: Item[] };
 type Medicine = { id: number; name: string; strength: string | null; form: string | null };
 const blank = (): Item => ({
     medicine_id: null,
@@ -32,6 +32,7 @@ const items = ref<Item[]>([blank()]);
 const advice = ref('');
 const editing = ref<number | null>(null);
 const error = ref('');
+const busy = ref(false);
 const suggestions = ref<Medicine[]>([]);
 const searchIndex = ref<number | null>(null);
 const reasons = ref<Record<number, string>>({});
@@ -102,6 +103,8 @@ function reset() {
     items.value = [blank()];
 }
 async function save() {
+    if (busy.value) return;
+    busy.value = true;
     error.value = '';
     try {
         await request(
@@ -113,6 +116,21 @@ async function save() {
         await load();
     } catch (e) {
         error.value = String(e);
+    } finally {
+        busy.value = false;
+    }
+}
+async function sign(id: number) {
+    if (busy.value) return;
+    busy.value = true;
+    error.value = '';
+    try {
+        await request(`/prescriptions/${id}/sign`, 'POST');
+        await load();
+    } catch (e) {
+        error.value = String(e);
+    } finally {
+        busy.value = false;
     }
 }
 async function cancel(id: number) {
@@ -134,9 +152,20 @@ onMounted(load);
         <p v-if="!prescriptions.length" class="text-muted-foreground">No prescriptions yet.</p>
         <article v-for="p in prescriptions" :key="p.id" class="grid gap-2 rounded border p-3">
             <div class="flex gap-3">
-                <strong>{{ p.status }}</strong
+                <strong>{{
+                    p.status === 'cancelled' ? 'Cancelled' : p.signed_at ? 'Signed: ready for the pharmacy' : 'Draft: not sent to the pharmacy yet'
+                }}</strong
                 ><a class="underline" :href="`/prescriptions/${p.id}/print`" target="_blank" rel="noopener">Print</a
-                ><button v-if="editable && p.status === 'active'" type="button" class="underline" @click="edit(p)">Edit</button>
+                ><button v-if="editable && p.status === 'active' && !p.signed_at" type="button" class="underline" @click="edit(p)">Edit</button
+                ><button
+                    v-if="editable && p.status === 'active' && !p.signed_at"
+                    type="button"
+                    class="rounded bg-primary px-3 text-primary-foreground"
+                    :disabled="busy"
+                    @click="sign(p.id)"
+                >
+                    Sign prescription
+                </button>
             </div>
             <ul class="list-inside list-disc">
                 <li v-for="(item, i) in p.items" :key="i">
@@ -198,7 +227,7 @@ onMounted(load);
             <button v-if="items.length < 20" type="button" class="justify-self-start underline" @click="items.push(blank())">Add medicine</button>
             <label>Advice <textarea v-model="advice" maxlength="500" class="block w-full rounded border p-2" /></label>
             <div class="flex gap-3">
-                <button type="submit" class="rounded border px-4 py-2">Save prescription</button
+                <button type="submit" class="rounded border px-4 py-2" :disabled="busy">Save prescription</button
                 ><button v-if="editing" type="button" class="underline" @click="reset">Discard edits</button>
             </div>
         </form>

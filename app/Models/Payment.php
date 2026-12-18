@@ -26,6 +26,7 @@ class Payment extends Model
         'reference',
         'received_by',
         'received_at',
+        'idempotency_key',
     ];
 
     protected static function booted(): void

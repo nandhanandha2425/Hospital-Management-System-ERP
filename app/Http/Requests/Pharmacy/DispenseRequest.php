@@ -16,6 +16,7 @@ class DispenseRequest extends FormRequest
     {
         return [
             'items' => ['required', 'array', 'min:1', 'max:50'],
+            'idempotency_key' => ['nullable', 'string', 'max:64'],
             'items.*.prescription_item_id' => ['required', 'integer', 'distinct'],
             'items.*.medicine_id' => ['nullable', 'integer'],
             'items.*.quantity' => ['required', 'integer', 'min:0', 'max:999'],

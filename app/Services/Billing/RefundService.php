@@ -34,7 +34,7 @@ class RefundService
     public const MIN_REASON = 5;
 
     /** Request a refund of part or all of one payment. */
-    public function request(Payment $payment, User $by, int $amountPaise, string $reason): Refund
+    public function request(Payment $payment, User $by, int $amountPaise, string $reason, ?string $idempotencyKey = null): Refund
     {
         $this->assertHolds($by, 'billing.refunds.request', (int) $payment->branch_id);
         $reason = $this->text($reason, 'reason');
@@ -43,9 +43,14 @@ class RefundService
             throw ValidationException::withMessages(['amount_paise' => 'Enter an amount greater than zero.']);
         }
 
-        return DB::transaction(function () use ($payment, $by, $amountPaise, $reason) {
+        return DB::transaction(function () use ($payment, $by, $amountPaise, $reason, $idempotencyKey) {
             $invoice = $this->lockInvoice((int) $payment->invoice_id, $by);
             $locked = $this->lockPayment((int) $payment->getKey(), $invoice, $by);
+
+            // A repeated click or a retried request carries the same key: return the first request, create nothing new.
+            if ($idempotencyKey !== null && ($existing = Refund::query()->where('payment_id', $locked->id)->where('idempotency_key', $idempotencyKey)->first()) !== null) {
+                return $existing;
+            }
 
             if ($invoice->status !== InvoiceStatus::Issued) {
                 throw RefundConflict::invoiceNotIssued();
@@ -70,6 +75,7 @@ class RefundService
                 'status' => RefundStatus::Requested,
                 'requested_by' => $by->id,
                 'requested_at' => now(),
+                'idempotency_key' => $idempotencyKey,
             ]);
 
             audit('billing.refund.requested', $refund, $reason, [

@@ -24,6 +24,8 @@ class Prescription extends Model
         'doctor_id',
         'status',
         'advice',
+        'signed_at',
+        'signed_by',
         'cancelled_at',
         'cancelled_by',
         'cancel_reason',
@@ -33,8 +35,14 @@ class Prescription extends Model
     {
         return [
             'status' => PrescriptionStatus::class,
+            'signed_at' => 'immutable_datetime',
             'cancelled_at' => 'immutable_datetime',
         ];
+    }
+
+    public function isSigned(): bool
+    {
+        return $this->signed_at !== null;
     }
 
     /** @return BelongsTo<Encounter, $this> */

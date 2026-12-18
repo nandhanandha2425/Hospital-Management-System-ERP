@@ -4,7 +4,6 @@ namespace App\Services\Pharmacy;
 
 use App\Enums\PrescriptionDispenseStatus;
 use App\Enums\PrescriptionStatus;
-use App\Models\Consultation;
 use App\Models\Dispensing;
 use App\Models\DispensingItem;
 use App\Models\Medicine;
@@ -37,12 +36,16 @@ class DispensingService
     /**
      * @param  list<array{prescription_item_id: int, quantity: int, prescribed_quantity?: ?int}>  $lines  lines with quantity 0 are skipped
      */
-    public function dispense(User $actor, Prescription $prescription, array $lines): Dispensing
+    public function dispense(User $actor, Prescription $prescription, array $lines, ?string $idempotencyKey = null): Dispensing
     {
         $this->authorize($actor, $prescription);
 
-        return DB::transaction(function () use ($actor, $prescription, $lines) {
+        return DB::transaction(function () use ($actor, $prescription, $lines, $idempotencyKey) {
             $locked = $this->lockDispensable($prescription);
+            // A repeated click or a retried request carries the same key: return the first handover, dispense nothing more.
+            if ($idempotencyKey !== null && ($existing = Dispensing::query()->where('prescription_id', $locked->id)->where('idempotency_key', $idempotencyKey)->first()) !== null) {
+                return $existing;
+            }
             $items = PrescriptionItem::query()->where('prescription_id', $locked->id)->orderBy('position')->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             // Use a current read even when an enclosing MySQL transaction already has a snapshot.
             $dispensed = DispensingItem::query()->whereIn('prescription_item_id', $items->keys())
@@ -103,6 +106,7 @@ class DispensingService
                 'encounter_id' => $locked->encounter_id,
                 'dispensed_by' => $actor->id,
                 'dispensed_at' => now(),
+                'idempotency_key' => $idempotencyKey,
             ]);
 
             $rows = 0;
@@ -255,15 +259,14 @@ class DispensingService
         })->all();
     }
 
-    /** A prescription can be dispensed when it is active and its consultation is signed. Null when it can. */
+    /** A prescription can be dispensed when it is active and signed by the doctor. Null when it can. */
     public function blockedReason(Prescription $prescription): ?string
     {
         if ($prescription->status !== PrescriptionStatus::Active) {
             return 'This prescription was cancelled by the doctor and cannot be dispensed.';
         }
-        $consultation = Consultation::query()->find($prescription->consultation_id);
-        if ($consultation === null || ! $consultation->isSigned()) {
-            return 'The consultation is not signed yet. Dispense after the doctor signs it.';
+        if (! $prescription->isSigned()) {
+            return 'The doctor has not signed this prescription yet. Dispense after it is signed.';
         }
 
         return null;
