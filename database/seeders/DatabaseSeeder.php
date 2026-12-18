@@ -26,6 +26,9 @@ class DatabaseSeeder extends Seeder
             LabTestSeeder::class,
             MedicineSeeder::class,
             Phase2DemoSeeder::class, // synthetic demo orders; no-op once they exist
+            PriceListSeeder::class, // synthetic placeholder prices
+            PharmacyStockSeeder::class, // synthetic batches and receipt ledger rows
+            Phase3DemoSeeder::class, // synthetic dispensings, invoices, refunds; no-op once they exist
         ]);
     }
 }
