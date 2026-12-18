@@ -14,6 +14,7 @@ use App\Services\Opd\OpdClock;
 use App\Services\Patients\PatientAge;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 
 /**
  * Read models for the pharmacy screens. Never exposes a patient's mobile number, address or
@@ -175,7 +176,7 @@ class DispensePages
      * Stock picture for one line: available unexpired units, the batches FEFO would use for the remaining
      * quantity, near-expiry warnings and expired units still on the shelf (never dispensed).
      *
-     * @param  \Illuminate\Support\Collection<int, MedicineBatch>  $batches  active batches with stock, earliest expiry first
+     * @param  Collection<int, MedicineBatch>  $batches  active batches with stock, earliest expiry first
      * @return array<string, mixed>
      */
     private function stock($batches, string $today, ?int $remaining): array

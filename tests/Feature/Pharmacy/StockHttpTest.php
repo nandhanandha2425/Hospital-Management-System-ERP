@@ -2,11 +2,16 @@
 
 use App\Models\AuditLog;
 use App\Models\Branch;
+use App\Models\Dispensing;
 use App\Models\Medicine;
 use App\Models\MedicineBatch;
+use App\Models\Prescription;
 use App\Models\StockMovement;
 use App\Models\User;
+use App\Services\Opd\OpdClock;
 use App\Services\Pharmacy\RupeesToPaise;
+use App\Services\Pharmacy\StockService;
+use Carbon\CarbonImmutable;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(fn () => config()->set('inertia.testing.page_paths', [resource_path('js/pages')]));
@@ -92,7 +97,7 @@ it('refuses an expired or same-day expiry, a bad date format, a duplicate batch 
     $url = route('pharmacy.stock.receive.store');
 
     $this->actingAs($pharmacist)->postJson($url, receivePayload($medicine, ['expiry_date' => now()->subDay()->toDateString()]))->assertJsonValidationErrors('expiry_date');
-    $this->postJson($url, receivePayload($medicine, ['expiry_date' => app(App\Services\Opd\OpdClock::class)->today()]))->assertJsonValidationErrors('expiry_date');
+    $this->postJson($url, receivePayload($medicine, ['expiry_date' => app(OpdClock::class)->today()]))->assertJsonValidationErrors('expiry_date');
     $this->postJson($url, receivePayload($medicine, ['expiry_date' => '31/12/2030']))->assertJsonValidationErrors('expiry_date');
     $this->postJson($url, receivePayload($medicine, ['quantity' => 0]))->assertJsonValidationErrors('quantity');
     $this->postJson($url, receivePayload($medicine, ['quantity' => '1e3']))->assertJsonValidationErrors('quantity');
@@ -246,7 +251,7 @@ it('keeps the ledger consistent with the on-hand quantity across receive, dispen
     $this->actingAs($head)->post(route('pharmacy.stock.receive.store'), receivePayload($medicine, ['quantity' => 30]))->assertRedirect();
     $batch = MedicineBatch::query()->sole();
 
-    app(App\Services\Pharmacy\StockService::class)->consume($head, $medicine, 7, 'dispensing', 1);
+    app(StockService::class)->consume($head, $medicine, 7, 'dispensing', 1);
     $this->post(route('pharmacy.stock.adjust', $batch), ['delta' => -3, 'reason' => 'Broken strips'])->assertRedirect();
     $this->post(route('pharmacy.stock.adjust', $batch), ['delta' => 2, 'reason' => 'Found in another rack'])->assertRedirect();
 
@@ -295,8 +300,8 @@ it('lists medicines with unexpired on-hand, low-stock flags and search', functio
 });
 
 it('buckets the expiry report and treats a batch expiring today as expired', function () {
-    $today = app(App\Services\Opd\OpdClock::class)->today();
-    $at = fn (int $days) => Carbon\CarbonImmutable::parse($today)->addDays($days)->toDateString();
+    $today = app(OpdClock::class)->today();
+    $at = fn (int $days) => CarbonImmutable::parse($today)->addDays($days)->toDateString();
     $make = fn (string $no, int $days, array $attrs = []) => MedicineBatch::factory()->create(['batch_no' => $no, 'expiry_date' => $at($days), 'quantity_on_hand' => 5, ...$attrs]);
     $make('EXPIRED-1', -10);
     $make('TODAY', 0);
@@ -335,8 +340,8 @@ it('audits views of stock pages without patient data', function () {
 /* ---- dashboard ---- */
 
 it('shows the pharmacist dashboard counts and is the pharmacist home', function () {
-    $today = app(App\Services\Opd\OpdClock::class)->today();
-    $at = fn (int $days) => Carbon\CarbonImmutable::parse($today)->addDays($days)->toDateString();
+    $today = app(OpdClock::class)->today();
+    $at = fn (int $days) => CarbonImmutable::parse($today)->addDays($days)->toDateString();
     $lowMedicine = Medicine::factory()->create();
     MedicineBatch::factory()->create(['medicine_id' => $lowMedicine->id, 'branch_id' => $lowMedicine->branch_id, 'quantity_on_hand' => 3, 'expiry_date' => $at(20)]); // low + expiring 30
     $fine = Medicine::factory()->create();
@@ -345,10 +350,10 @@ it('shows the pharmacist dashboard counts and is the pharmacist home', function 
     MedicineBatch::factory()->create(['quantity_on_hand' => 0, 'expiry_date' => $at(-2)]);   // expired, empty: not counted
     MedicineBatch::factory()->create(['quantity_on_hand' => 50, 'expiry_date' => $at(45)]);  // beyond 30 days
 
-    $waiting = App\Models\Prescription::factory()->create();
-    App\Models\Prescription::factory()->create(['status' => 'cancelled']);
-    $done = App\Models\Prescription::factory()->create();
-    App\Models\Dispensing::factory()->create(['prescription_id' => $done->id, 'patient_id' => $done->patient_id, 'encounter_id' => $done->encounter_id, 'branch_id' => $done->branch_id]);
+    $waiting = Prescription::factory()->create();
+    Prescription::factory()->create(['status' => 'cancelled']);
+    $done = Prescription::factory()->create();
+    Dispensing::factory()->create(['prescription_id' => $done->id, 'patient_id' => $done->patient_id, 'encounter_id' => $done->encounter_id, 'branch_id' => $done->branch_id]);
 
     $pharmacist = stockUser(['pharmacist']);
     $this->post('/logout');

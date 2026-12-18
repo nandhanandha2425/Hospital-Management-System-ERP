@@ -68,7 +68,7 @@ class PriceListService
         }
         $label = trim((string) ($data['label'] ?? ''));
 
-        return DB::transaction(function () use ($actor, $branchId, $kind, $refId, $price, $label, $data) {
+        return DB::transaction(function () use ($branchId, $kind, $refId, $price, $label, $data) {
             $existing = null;
             if ($kind === ServicePriceKind::Other) {
                 if ($label === '') {

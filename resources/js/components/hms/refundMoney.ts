@@ -30,7 +30,10 @@ export function formatRupees(paise: number): string {
  * Returns null for anything that is not a positive amount with at most two decimals.
  */
 export function parseRupeesToPaise(input: string): number | null {
-    const cleaned = input.trim().replace(/^rs\.?\s*/i, '').replace(/,/g, '');
+    const cleaned = input
+        .trim()
+        .replace(/^rs\.?\s*/i, '')
+        .replace(/,/g, '');
     const match = /^(\d{1,9})(?:\.(\d{0,2}))?$/.exec(cleaned);
     if (!match) return null;
     const paise = Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
