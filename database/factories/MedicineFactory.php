@@ -17,7 +17,7 @@ class MedicineFactory extends Factory
     {
         return [
             'branch_id' => fn () => self::defaultBranchId(),
-            'name' => fake()->unique()->randomElement(['Paracetamol', 'Amoxicillin', 'Cetirizine', 'Omeprazole', 'Metformin', 'Amlodipine', 'Azithromycin', 'Ibuprofen']).' '.fake()->numerify('###').' mg',
+            'name' => fake()->randomElement(['Paracetamol', 'Amoxicillin', 'Cetirizine', 'Omeprazole', 'Metformin', 'Amlodipine', 'Azithromycin', 'Ibuprofen']).' '.fake()->unique()->numerify('######').' mg',
             'generic_name' => null,
             'strength' => fake()->numerify('###').' mg',
             'form' => fake()->randomElement(['tablet', 'capsule', 'syrup']),

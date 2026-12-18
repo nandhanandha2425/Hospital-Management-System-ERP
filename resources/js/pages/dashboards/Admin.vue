@@ -11,6 +11,7 @@ defineProps<{
         awaiting_first_login: number;
         two_factor_pending: number;
         audit_events_today: number;
+        refunds_awaiting_approval: number;
     };
 }>();
 </script>
@@ -41,6 +42,17 @@ defineProps<{
                 :href="route('admin.users.index')"
             />
             <StatCard label="Audit events today" :value="stats.audit_events_today" :hint="`Date ${stats.date}`" />
+        </div>
+
+        <h2 class="mt-8 text-sm font-medium text-muted-foreground">Billing</h2>
+        <div class="mt-2 grid grid-cols-2 gap-3 md:grid-cols-3">
+            <StatCard
+                label="Refunds awaiting approval"
+                :value="stats.refunds_awaiting_approval"
+                tone="warn"
+                hint="Requested by billing staff; you cannot approve your own"
+                :href="route('billing.refunds.index')"
+            />
         </div>
     </DashboardPlaceholder>
 </template>
