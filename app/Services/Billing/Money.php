@@ -14,8 +14,11 @@ final class Money
     /** Largest accepted amount: Rs 9,99,99,999.99 (fits comfortably in a signed 64-bit integer). */
     public const MAX_PAISE = 9_999_999_999;
 
-    /** Regex for a rupee amount: digits, optional dot and one or two decimals. No signs, commas or spaces. */
-    public const RUPEE_PATTERN = '/^\d{1,8}(\.\d{1,2})?$/';
+    /**
+     * Regex for a rupee amount: digits, optional dot and one or two decimals. No signs, commas or spaces.
+     * `\z`, not `$`: `$` also matches before a trailing newline, so "12\n" would pass.
+     */
+    public const RUPEE_PATTERN = '/^\d{1,8}(\.\d{1,2})?\z/';
 
     public static function isValidRupees(mixed $value): bool
     {

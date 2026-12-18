@@ -80,7 +80,9 @@ class PriceListService
                     abort_if($existing === null, 404);
                 }
             } else {
-                $label = $label !== '' ? $label : $this->defaultLabel($branchId, $kind, $refId);
+                // Always validate ref_id (doctor / lab test of this branch), even when a label was typed.
+                $default = $this->defaultLabel($branchId, $kind, $refId);
+                $label = $label !== '' ? $label : $default;
                 $existing = ServicePrice::query()->where('branch_id', $branchId)->where('kind', $kind->value)
                     ->where(fn ($q) => $refId === null ? $q->whereNull('ref_id') : $q->where('ref_id', $refId))
                     ->lockForUpdate()->first();

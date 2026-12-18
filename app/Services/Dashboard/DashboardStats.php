@@ -3,15 +3,21 @@
 namespace App\Services\Dashboard;
 
 use App\Enums\AppointmentStatus;
+use App\Enums\ConsultationStatus;
 use App\Enums\EncounterSource;
 use App\Enums\EncounterStatus;
+use App\Enums\FeeStatus;
+use App\Enums\InvoiceStatus;
 use App\Enums\LabItemStatus;
+use App\Enums\PaymentMethod;
 use App\Enums\RefundStatus;
 use App\Models\Appointment;
 use App\Models\AuditLog;
 use App\Models\Encounter;
+use App\Models\Invoice;
 use App\Models\LabOrderItem;
 use App\Models\Patient;
+use App\Models\Payment;
 use App\Models\Refund;
 use App\Models\User;
 use App\Services\Opd\OpdClock;
@@ -19,6 +25,7 @@ use App\Services\Opd\QueueService;
 use App\Services\Pharmacy\StockReport;
 use App\Services\Vitals\VitalsQueue;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Counts for the role dashboards. Counts only: no names or other patient details
@@ -181,6 +188,46 @@ class DashboardStats
     }
 
     /* ---- end pharmacy stock ---- */
+
+    /* ---- Billing core workstream (docs/billing.md) ---- */
+
+    /**
+     * Today's collections by method (payments received today, hospital-local day), issued invoices
+     * with a balance, drafts, and signed consultations whose fee is still pending. Counts and paise only.
+     *
+     * @return array<string, mixed>
+     */
+    public function billing(): array
+    {
+        [$from, $to] = $this->clock->dayBoundsUtc($this->clock->today());
+        $byMethod = Payment::query()->where('received_at', '>=', $from)->where('received_at', '<', $to)
+            ->toBase()->selectRaw('method, count(*) as payments, sum(amount_paise) as total')->groupBy('method')->get()->keyBy('method');
+        $collections = [];
+        foreach (PaymentMethod::cases() as $method) {
+            $row = $byMethod[$method->value] ?? null;
+            $collections[$method->value] = ['count' => (int) ($row->payments ?? 0), 'total_paise' => (int) ($row->total ?? 0)];
+        }
+
+        $paid = DB::table('payments')->selectRaw('coalesce(sum(amount_paise), 0)')->whereColumn('payments.invoice_id', 'invoices.id');
+        $refunded = DB::table('refunds')->selectRaw('coalesce(sum(amount_paise), 0)')->whereColumn('refunds.invoice_id', 'invoices.id')
+            ->where('refunds.status', RefundStatus::Approved->value);
+
+        return [
+            'date' => $this->clock->today(),
+            'collections' => $collections,
+            'collected_today_paise' => array_sum(array_column($collections, 'total_paise')),
+            // balance = total - (paid - approved refunds) > 0, the same derivation as InvoiceTotals.
+            'awaiting_payment' => Invoice::query()->where('status', InvoiceStatus::Issued->value)
+                ->whereRaw('invoices.total_paise + ('.$refunded->toSql().') > ('.$paid->toSql().')', [...$refunded->getBindings(), ...$paid->getBindings()])
+                ->count(),
+            'drafts' => Invoice::query()->where('status', InvoiceStatus::Draft->value)->count(),
+            'fees_pending' => Encounter::query()->where('fee_status', FeeStatus::Pending->value)
+                ->whereHas('consultation', fn (Builder $q) => $q->where('status', ConsultationStatus::Signed->value))
+                ->count(),
+        ];
+    }
+
+    /* ---- end billing core ---- */
 
     /** @return Builder<Encounter> */
     private function todayEncounters(): Builder

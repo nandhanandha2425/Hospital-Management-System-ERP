@@ -35,6 +35,8 @@ class PaymentService
         }
 
         return DB::transaction(function () use ($actor, $invoice, $amountPaise, $method, $reference) {
+            // Lock order is encounter, then invoice, as in InvoiceService (a full payment may update the encounter's fee status).
+            $encounter = $invoice->encounter_id !== null ? Encounter::query()->lockForUpdate()->findOrFail($invoice->encounter_id) : null;
             $locked = Invoice::query()->lockForUpdate()->findOrFail($invoice->id);
             if ($locked->status !== InvoiceStatus::Issued) {
                 throw ValidationException::withMessages(['invoice' => 'Payments can only be recorded against an issued invoice.']);
@@ -54,7 +56,7 @@ class PaymentService
                 'received_at' => now(),
             ]);
             $after = InvoiceTotals::for($locked);
-            $feePaid = $this->settleConsultationFee($locked, $after);
+            $feePaid = $encounter !== null && $this->settleConsultationFee($locked, $encounter, $after);
             audit('billing.payment.recorded', $payment, null, [
                 'invoice_id' => $locked->id,
                 'payment_id' => $payment->id,
@@ -70,18 +72,14 @@ class PaymentService
     }
 
     /** Invoice with a consultation line now paid in full: the encounter's fee becomes `paid`. */
-    private function settleConsultationFee(Invoice $invoice, InvoiceTotals $totals): bool
+    private function settleConsultationFee(Invoice $invoice, Encounter $encounter, InvoiceTotals $totals): bool
     {
-        if ($invoice->encounter_id === null || ! $totals->isFullyPaid()) {
+        if (! $totals->isFullyPaid()) {
             return false;
         }
         $hasConsultation = $invoice->items()->where('kind', InvoiceItemKind::Consultation->value)
-            ->where('source_type', InvoiceBuilder::SOURCE_ENCOUNTER)->where('source_id', $invoice->encounter_id)->exists();
-        if (! $hasConsultation) {
-            return false;
-        }
-        $encounter = Encounter::query()->lockForUpdate()->findOrFail($invoice->encounter_id);
-        if ($encounter->fee_status !== FeeStatus::Pending) {
+            ->where('source_type', InvoiceBuilder::SOURCE_ENCOUNTER)->where('source_id', $encounter->id)->exists();
+        if (! $hasConsultation || $encounter->fee_status !== FeeStatus::Pending) {
             return false;
         }
         $encounter->update(['fee_status' => FeeStatus::Paid]);
