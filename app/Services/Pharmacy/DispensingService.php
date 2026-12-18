@@ -43,8 +43,11 @@ class DispensingService
 
         return DB::transaction(function () use ($actor, $prescription, $lines) {
             $locked = $this->lockDispensable($prescription);
-            $items = PrescriptionItem::query()->where('prescription_id', $locked->id)->orderBy('position')->orderBy('id')->get()->keyBy('id');
-            $dispensed = $this->dispensedTotals($items->keys());
+            $items = PrescriptionItem::query()->where('prescription_id', $locked->id)->orderBy('position')->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            // Use a current read even when an enclosing MySQL transaction already has a snapshot.
+            $dispensed = DispensingItem::query()->whereIn('prescription_item_id', $items->keys())
+                ->lockForUpdate()->get(['prescription_item_id', 'quantity'])
+                ->groupBy('prescription_item_id')->map->sum('quantity');
 
             $plan = [];
             $seen = [];
