@@ -34,6 +34,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
 });
 
 // Phase 1 module route files (each is owned by a single workstream).
-foreach (['patients', 'scheduling', 'opd', 'consultations', 'prescriptions', 'lab', 'lab-results'] as $module) {
+foreach (['patients', 'scheduling', 'opd', 'consultations', 'prescriptions', 'lab', 'lab-results', 'pharmacy-stock'] as $module) {
     require __DIR__."/{$module}.php";
 }

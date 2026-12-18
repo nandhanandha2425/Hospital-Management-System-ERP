@@ -152,7 +152,7 @@ return [
 
         'pharmacist' => [
             'label' => 'Pharmacist',
-            'home' => null, // pharmacy dashboard is a later phase
+            'home' => 'dashboard.pharmacy',
             'permissions' => [
                 'patients.view',
                 'prescriptions.view', 'prescriptions.dispense',

@@ -80,7 +80,8 @@ class StockService
             throw ValidationException::withMessages(['quantity' => 'Quantity must be at least 1.']);
         }
 
-        $today = $this->clock->today();
+        // Compare with the value Eloquent stores for a date (SQLite keeps 'Y-m-d 00:00:00'), so a batch expiring today is excluded everywhere.
+        $today = $this->clock->storedDate($this->clock->today());
         $batches = MedicineBatch::query()
             ->where('medicine_id', $medicine->id)
             ->where('is_active', true)
