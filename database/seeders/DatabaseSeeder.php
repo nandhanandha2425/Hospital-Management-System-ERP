@@ -29,6 +29,7 @@ class DatabaseSeeder extends Seeder
             PriceListSeeder::class, // synthetic placeholder prices
             PharmacyStockSeeder::class, // synthetic batches and receipt ledger rows
             Phase3DemoSeeder::class, // synthetic dispensings, invoices, refunds; no-op once they exist
+            Phase4DemoSeeder::class, // synthetic wards, beds and admissions; no-op once wards exist
         ]);
     }
 }

@@ -106,6 +106,7 @@ return [
                 'appointments.view', 'appointments.create', 'appointments.edit', 'appointments.cancel', 'appointments.checkin',
                 'queue.view', 'queue.manage',
                 'vitals.view', 'vitals.create', 'vitals.edit',
+                'ipd.view', 'ipd.admit',
             ],
         ],
 
@@ -121,7 +122,7 @@ return [
                 'prescriptions.view', 'prescriptions.create', 'prescriptions.edit', 'prescriptions.cancel',
                 'lab.orders.view', 'lab.orders.create', 'lab.orders.cancel',
                 'lab.results.view',
-                'ipd.view',
+                'ipd.view', 'ipd.admit', 'ipd.discharge',
             ],
         ],
 
