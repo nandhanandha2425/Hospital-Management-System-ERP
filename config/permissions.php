@@ -94,7 +94,8 @@ return [
         // Administration
         'users.manage' => 'Manage staff accounts, roles and branches',
         'audit.view' => 'View the audit trail',
-        'reports.view' => 'View reports',
+        'reports.view' => 'View all daily reports',
+        'reports.payments.view' => 'View the daily payments and refunds report',
     ],
 
     'roles' => [
@@ -170,6 +171,7 @@ return [
                 'billing.invoices.view', 'billing.invoices.create', 'billing.invoices.edit',
                 'billing.payments.create',
                 'billing.refunds.request',
+                'reports.payments.view',
             ],
         ],
 
@@ -179,7 +181,7 @@ return [
             'permissions' => [
                 'users.manage',
                 'audit.view',
-                'reports.view',
+                'reports.view', 'reports.payments.view',
                 'billing.refunds.approve', 'billing.prices.manage',
                 'patients.view', 'patients.merge',
                 'ipd.view',

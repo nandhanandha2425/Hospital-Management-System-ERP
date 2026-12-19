@@ -174,7 +174,7 @@ it('narrows to one branch when asked and never shows a branch the user is not in
 
 /* ------------------------------------ HTTP ------------------------------------ */
 
-it('shows the reports page to the admin only, and audits each view', function () {
+it('shows the reports page to the admin, and audits each view', function () {
     $this->actingAs($this->admin)->get(route('reports.index'))
         ->assertOk()
         ->assertInertia(fn (Assert $p) => $p
@@ -184,7 +184,7 @@ it('shows the reports page to the admin only, and audits each view', function ()
             ->has('branches', 1)
             ->where('branches.0.code', 'BR1'));
 
-    foreach (['receptionist', 'doctor', 'nurse', 'billing', 'lab_technician', 'pharmacist'] as $role) {
+    foreach (['receptionist', 'doctor', 'nurse', 'lab_technician', 'pharmacist'] as $role) {
         $this->actingAs($this->staff($role))->get(route('reports.index'))->assertForbidden();
     }
     auth()->logout();
@@ -228,4 +228,33 @@ it('limits a long range to 31 days and says so', function () {
     $this->actingAs($this->admin)->get(route('reports.index', ['from' => '2026-01-01', 'to' => '2026-12-15']))
         ->assertOk()
         ->assertInertia(fn (Assert $p) => $p->has('report.days', 31)->where('filters.from', '2026-11-15')->has('filter_errors.to'));
+});
+
+it('gives billing the payments report only, and never sends the clinical counts to it', function () {
+    $billing = $this->staff('billing');
+    $invoice = Invoice::factory()->create(['branch_id' => $this->branch->id]);
+    Payment::factory()->create(['branch_id' => $this->branch->id, 'invoice_id' => $invoice->id, 'amount_paise' => 25000, 'received_at' => now()]);
+    Encounter::factory()->create(['branch_id' => $this->branch->id, 'doctor_id' => $this->doctor->id, 'token_date' => '2026-12-15']);
+
+    $this->actingAs($billing)->get(route('reports.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $p) => $p
+            ->component('hms/reports/Reports')
+            ->has('report.payments')
+            ->where('report.payments.totals.received_paise', 25000)
+            ->missing('report.opd')->missing('report.admissions')->missing('report.occupancy'));
+
+    // The same filters apply, and the branch is still limited to the user's own.
+    $this->actingAs($billing)->get(route('reports.index', ['branch_id' => 9999]))
+        ->assertInertia(fn (Assert $p) => $p->has('filter_errors.branch_id')->missing('report.opd'));
+
+    // The admin gets everything.
+    $this->actingAs($this->admin)->get(route('reports.index'))
+        ->assertInertia(fn (Assert $p) => $p->has('report.opd')->has('report.admissions')->has('report.occupancy')->has('report.payments'));
+});
+
+it('computes only the requested sections', function () {
+    $this->actingAs($this->admin);
+
+    expect(array_keys(app(DailyReports::class)->build('2026-12-15', '2026-12-15', null, ['payments'])))->toBe(['days', 'payments']);
 });

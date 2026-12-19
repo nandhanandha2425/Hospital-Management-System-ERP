@@ -26,7 +26,7 @@ const EXPECTED_PERMISSIONS = [
     'billing.invoices.view', 'billing.invoices.create', 'billing.invoices.edit',
     'billing.payments.create', 'billing.refunds.request', 'billing.refunds.approve', 'billing.prices.manage',
     'ipd.view', 'ipd.admit', 'ipd.beds.manage', 'ipd.transfer', 'ipd.discharge',
-    'users.manage', 'audit.view', 'reports.view',
+    'users.manage', 'audit.view', 'reports.view', 'reports.payments.view',
 ];
 
 const EXPECTED_MATRIX = [
@@ -61,10 +61,10 @@ const EXPECTED_MATRIX = [
     'billing' => [
         'patients.view', 'appointments.view',
         'billing.invoices.view', 'billing.invoices.create', 'billing.invoices.edit',
-        'billing.payments.create', 'billing.refunds.request',
+        'billing.payments.create', 'billing.refunds.request', 'reports.payments.view',
     ],
     'admin' => [
-        'users.manage', 'audit.view', 'reports.view', 'billing.refunds.approve', 'billing.prices.manage',
+        'users.manage', 'audit.view', 'reports.view', 'reports.payments.view', 'billing.refunds.approve', 'billing.prices.manage',
         'patients.view', 'patients.merge', 'ipd.view',
     ],
 ];
