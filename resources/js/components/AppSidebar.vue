@@ -6,6 +6,7 @@ import { type NavItem, type SharedData } from '@/types';
 import { Link, usePage } from '@inertiajs/vue3';
 import {
     Activity,
+    BarChart3,
     BedDouble,
     CalendarClock,
     CalendarDays,
@@ -42,6 +43,7 @@ const mainNavItems = computed<NavItem[]>(() => {
         { title: 'Invoices', href: '/billing/invoices', icon: Receipt, permission: 'billing.invoices.view' },
         { title: 'Refunds', href: '/billing/refunds', icon: Undo2, permission: 'billing.refunds.request' },
         { title: 'Refunds to approve', href: '/billing/refunds?status=requested', icon: Undo2, permission: 'billing.refunds.approve' },
+        { title: 'Daily reports', href: '/reports', icon: BarChart3, permission: 'reports.view' },
         { title: 'Staff accounts', href: '/admin/users', icon: Users, permission: 'users.manage' },
         { title: 'Doctor schedules', href: '/admin/doctor-schedules', icon: CalendarClock, permission: 'users.manage' },
     ];

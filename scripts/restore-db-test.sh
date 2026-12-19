@@ -99,7 +99,8 @@ total=0
 printf '    %-40s %s\n' "TABLE" "ROWS"
 while IFS= read -r t; do
     [ -n "$t" ] || continue
-    n=$(mysql_cmd -N -B -e "SELECT COUNT(*) FROM \`$RESTORE_DB\`.\`$t\`")
+    # </dev/null: the client must never read the table list this loop is iterating over.
+    n=$(mysql_cmd -N -B -e "SELECT COUNT(*) FROM \`$RESTORE_DB\`.\`$t\`" </dev/null)
     printf '    %-40s %s\n' "$t" "$n"
     total=$(( total + n ))
 done <<< "$tables"

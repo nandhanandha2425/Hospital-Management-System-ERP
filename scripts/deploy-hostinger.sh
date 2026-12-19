@@ -7,7 +7,8 @@
 #
 # Steps (in order):
 #   1. Read .env for APP_ENV, APP_DEBUG and APP_URL. The file is parsed, never sourced.
-#   2. Refuse to run unless APP_ENV=production and APP_DEBUG=false.
+#   2. Refuse to run unless APP_ENV matches DEPLOY_ENV (production, or staging for the
+#      staging rehearsal) and APP_DEBUG=false.
 #   3. Maintenance mode on.
 #   4. Update code: MODE=git (fetch + fast-forward) or MODE=artifact (unpack a tarball).
 #   5. Check that the built frontend exists (public/build/manifest.json).
@@ -23,6 +24,8 @@
 #
 # Configuration (environment variables, all optional unless marked required):
 #   APP_DIR          Required. Absolute path of the Laravel app root (contains artisan).
+#   DEPLOY_ENV       production (default) | staging. Must equal APP_ENV in .env. Staging is a
+#                    separate install with its own database and APP_KEY (docs/STAGING_CHECKLIST.md).
 #   MODE             git | artifact. Default: git.
 #   GIT_REMOTE       Remote to fetch from in git mode. Default: origin.
 #   GIT_REF          Branch or tag to deploy in git mode. Default: main.
@@ -35,6 +38,16 @@
 # Hosts, paths and secrets are not hard-coded here. APP_URL comes from the app's .env.
 
 set -euo pipefail
+
+# The release file is unpacked over scripts/, which includes this very file. Running from a
+# temporary copy keeps bash from reading a half-replaced script (this matters most when an
+# older release is restored during a rollback).
+if [ -z "${HMS_DEPLOY_COPY:-}" ]; then
+    self_copy=$(mktemp "${TMPDIR:-/tmp}/hms-deploy.XXXXXX")
+    cp "$0" "$self_copy"
+    HMS_DEPLOY_COPY=1 exec bash "$self_copy" "$@"
+fi
+trap 'rm -f "$0"' EXIT   # remove the temporary copy
 
 log()  { printf '\n==> %s\n' "$*"; }
 info() { printf '    %s\n' "$*"; }
@@ -51,6 +64,7 @@ trap 'on_error $LINENO' ERR
 
 # ---------------------------------------------------------------- configuration
 : "${APP_DIR:?APP_DIR must be set to the absolute path of the Laravel app root}"
+DEPLOY_ENV="${DEPLOY_ENV:-production}"
 MODE="${MODE:-git}"
 GIT_REMOTE="${GIT_REMOTE:-origin}"
 GIT_REF="${GIT_REF:-main}"
@@ -88,14 +102,18 @@ APP_URL_VALUE="$(env_get APP_URL)"
 # ------------------------------------------------------------------ safety gates
 log "Safety checks"
 info "APP_DIR=$APP_DIR MODE=$MODE"
-if [ "$APP_ENV_VALUE" != "production" ]; then
-    die "Refusing to deploy: APP_ENV is '$APP_ENV_VALUE' in .env, must be 'production'."
+case "$DEPLOY_ENV" in
+    production|staging) ;;
+    *) die "DEPLOY_ENV must be 'production' or 'staging', not '$DEPLOY_ENV'." ;;
+esac
+if [ "$APP_ENV_VALUE" != "$DEPLOY_ENV" ]; then
+    die "Refusing to deploy: APP_ENV is '$APP_ENV_VALUE' in .env, must be '$DEPLOY_ENV' (DEPLOY_ENV=$DEPLOY_ENV)."
 fi
 case "$(printf '%s' "$APP_DEBUG_VALUE" | tr '[:upper:]' '[:lower:]')" in
     false|0|off|no|'') ;;
     *) die "Refusing to deploy: APP_DEBUG is '$APP_DEBUG_VALUE' in .env, must be false." ;;
 esac
-info "APP_ENV=production, APP_DEBUG=false. OK."
+info "APP_ENV=$DEPLOY_ENV, APP_DEBUG=false. OK."
 
 # --------------------------------------------------------------- maintenance on
 log "Maintenance mode on"

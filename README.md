@@ -90,10 +90,19 @@ uploaded with the release, not built on the host.
   hosting account. Nothing about the plan's limits has been verified yet.
 - [`docs/RUNBOOK.md`](docs/RUNBOOK.md): deploy, rollback, encrypted backup and restore
   test, incident basics.
-- `scripts/deploy-hostinger.sh`: idempotent deploy over SSH. Refuses to run unless
-  `APP_ENV=production` and `APP_DEBUG=false`.
-- `scripts/backup-db.sh` and `scripts/restore-db-test.sh`: encrypted backup and a
-  restore test into a scratch database.
+- [`docs/STAGING_CHECKLIST.md`](docs/STAGING_CHECKLIST.md): step-by-step staging go/no-go
+  (environment, migrations, cron, verification, rollback). Do this before production.
+- [`docs/backup-and-restore.md`](docs/backup-and-restore.md): what is backed up, how to prove it
+  restores, and the verification record.
+- [`docs/reports.md`](docs/reports.md): the daily reports (OPD, admissions, occupancy, payments).
+- `scripts/build-release.sh`: builds the release file (code plus built frontend).
+- `scripts/deploy-hostinger.sh`: idempotent deploy over SSH. Refuses to run unless `APP_ENV`
+  equals `DEPLOY_ENV` (`production` by default, or `staging`) and `APP_DEBUG=false`.
+- `scripts/backup-db.sh` and `scripts/restore-db-test.sh`: encrypted database backup and a
+  restore test into a scratch database. `scripts/backup-files.sh` and
+  `scripts/restore-files-test.sh`: the same for `.env` and `storage/app`.
+- `php artisan restore:verify`: read-only check that a restored database has patient, visit,
+  admission and billing records, linked.
 
 ## Documentation
 

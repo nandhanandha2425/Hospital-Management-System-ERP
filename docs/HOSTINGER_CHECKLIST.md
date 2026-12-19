@@ -92,6 +92,7 @@ absolute path of the app root.
 |---|---|---|
 | Laravel scheduler (every minute) | `* * * * * cd <APP_DIR> && php artisan schedule:run >> /dev/null 2>&1` | |
 | Nightly encrypted DB backup | `15 2 * * * cd <APP_DIR> && DB_DATABASE=<db> BACKUP_PASSPHRASE_FILE=$HOME/.config/hms/backup-passphrase bash scripts/backup-db.sh >> $HOME/logs/hms-backup.log 2>&1` | |
+| Nightly encrypted files backup (`.env` with APP_KEY, `storage/app`) | `25 2 * * * cd <APP_DIR> && APP_DIR=<APP_DIR> BACKUP_PASSPHRASE_FILE=$HOME/.config/hms/backup-passphrase bash scripts/backup-files.sh >> $HOME/logs/hms-backup.log 2>&1` | |
 
 **Queue worker.** The database queue is drained by the scheduler, not by a daemon. Once the
 scheduler is set up, add this to the scheduled tasks in `routes/console.php` (an app change,
@@ -121,6 +122,8 @@ anything time-critical out of the queue, or accept the delay.
 | Retention (`BACKUP_KEEP`) | |
 | First successful `backup-db.sh` run (date) | |
 | First successful `restore-db-test.sh` run (date) | |
+| `php artisan restore:verify --database=<scratch> --expect-data` passed on that restore (date) | |
+| First successful `backup-files.sh` and `restore-files-test.sh` run (date) | |
 
 A backup that has not been restored is not a backup. Run `restore-db-test.sh` before go-live
 and at least monthly afterwards.
