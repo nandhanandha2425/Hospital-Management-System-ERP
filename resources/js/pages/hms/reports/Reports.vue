@@ -20,10 +20,11 @@ interface Section {
 }
 interface Report {
     days: string[];
-    opd: Section;
-    admissions: Section;
-    occupancy: { rows: DayRow[]; beds_in_service: number; occupied_now: number; peak: number; average_percent: number | null };
-    payments: Section & { refunds_awaiting_approval: number };
+    // Only the sections the user may see are sent (billing gets payments only).
+    opd?: Section;
+    admissions?: Section;
+    occupancy?: { rows: DayRow[]; beds_in_service: number; occupied_now: number; peak: number; average_percent: number | null };
+    payments?: Section & { refunds_awaiting_approval: number };
 }
 
 const props = defineProps<{
@@ -106,7 +107,7 @@ const td = 'py-2 pr-4 text-right tabular-nums';
             </CardContent>
         </Card>
 
-        <Card aria-labelledby="opd-heading">
+        <Card v-if="report.opd" aria-labelledby="opd-heading">
             <CardHeader class="pb-3">
                 <CardTitle id="opd-heading" class="text-lg">OPD visits</CardTitle>
                 <CardDescription>Patients checked in each day. Cancelled check-ins are not counted as visits.</CardDescription>
@@ -147,7 +148,7 @@ const td = 'py-2 pr-4 text-right tabular-nums';
             </CardContent>
         </Card>
 
-        <Card aria-labelledby="adm-heading">
+        <Card v-if="report.admissions" aria-labelledby="adm-heading">
             <CardHeader class="pb-3">
                 <CardTitle id="adm-heading" class="text-lg">Admissions and discharges</CardTitle>
                 <CardDescription>
@@ -185,7 +186,7 @@ const td = 'py-2 pr-4 text-right tabular-nums';
             </CardContent>
         </Card>
 
-        <Card aria-labelledby="occ-heading">
+        <Card v-if="report.occupancy" aria-labelledby="occ-heading">
             <CardHeader class="pb-3">
                 <CardTitle id="occ-heading" class="text-lg">Bed occupancy</CardTitle>
                 <CardDescription>
@@ -216,7 +217,7 @@ const td = 'py-2 pr-4 text-right tabular-nums';
             </CardContent>
         </Card>
 
-        <Card aria-labelledby="pay-heading">
+        <Card v-if="report.payments" aria-labelledby="pay-heading">
             <CardHeader class="pb-3">
                 <CardTitle id="pay-heading" class="text-lg">Payments and refunds</CardTitle>
                 <CardDescription>

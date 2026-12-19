@@ -82,11 +82,12 @@ Rehearsed on 2026-12-19, on a laptop, with **synthetic data only**. This is not 
 | `backup-db.sh` against the source (`mysqldump --single-transaction`, gzip, AES-256 with PBKDF2) | 28 KB encrypted file, header "salted" OpenSSL data, written only once complete |
 | `restore-db-test.sh` into a **second, separate MySQL 8.4.13 server** (different port), scratch database kept | 48 tables, 869 rows restored |
 | `restore:verify --expect-data` against the restored database | passed; every count and link line identical to the source; **audit head hash identical** (`495fb384...672a`) |
+| Same steps on **MariaDB 10.11.20** (two separate servers): migrate, seed, `backup-db.sh`, `restore-db-test.sh`, `restore:verify --expect-data` | passed: 48 tables, 872 rows; every line identical to the source; audit head hash identical (`8f6c4c74...c23e`). The same `mysqldump`/`mysql` commands work, no script change needed |
 | `backup-files.sh` then `restore-files-test.sh` with `LIVE_APP_DIR` | `.env` and APP_KEY present and equal to live; `storage/app` restored with the audit export file; temporary directory removed |
 | Damage detection (automated tests): wrong parent, admitted patient without a bed, edited audit row, empty database | each one fails the check (`tests/Feature/Ops/RestoreVerifyTest.php`) |
 
 Findings fixed while doing this: the restore script's row-count loop could be cut short if the mysql client read the loop's
 input (fixed: `</dev/null`); there was no script to build the release file or to save `.env` and `storage/app` (added).
 
-Not verified: a backup/restore on the real Hostinger account (mysqldump privileges, disk quota, cron, off-host copy), and a
-MariaDB restore. `docs/HOSTINGER_CHECKLIST.md` section 2 and 6 list what to confirm there.
+Not verified: a backup/restore on the real Hostinger account (mysqldump privileges, disk quota, cron, off-host copy).
+`docs/HOSTINGER_CHECKLIST.md` section 2 and 6 list what to confirm there.

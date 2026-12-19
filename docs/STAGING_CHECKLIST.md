@@ -118,6 +118,7 @@ Use a private window. Write the result next to each line.
 **Reports and data**
 10. [ ] Admin: Daily reports. Today's visits, admissions, bed moves and discharges include steps 5 to 9, and no patient name appears.
 11. [ ] Try the filters: Yesterday, a branch, a future end date (refused with a message).
+11a. [ ] Billing: log in as the billing user and open Daily reports. Only the Payments and refunds table shows (no visits, admissions or beds). As receptionist, doctor or nurse the sidebar has no Daily reports link and typing `/reports` shows 403.
 12. [ ] `php artisan restore:verify --expect-data` passes (records present and linked, audit chain intact).
 13. [ ] `storage/logs/` has no new errors and no patient names.
 
@@ -156,6 +157,7 @@ sessions/cache/queue, a new `APP_KEY`, synthetic data, no dev packages (`compose
 | Inpatient: admit (doctor), move bed (nurse), discharge (doctor, after 2FA) | passed in a real browser; 3 history entries; bed freed |
 | Reports as admin after the above | visits 10 to 11, admitted 4 to 5, 1 bed move, 1 discharge, occupancy back to 4 beds; no patient names |
 | `restore:verify --expect-data` on staging | passed |
+| MariaDB 10.11.20 (laptop, Docker): migrations, full test suite, backup, restore into a second MariaDB server | passed: 1277 tests, 0 failed; 48 tables / 872 rows restored; `restore:verify` output identical to the source, audit head hash identical |
 | Rollback to the previous release (Case A), then roll forward | passed: the Phase 5 page returned 404 after rollback and 302 (login) after roll-forward; patients, visits and admissions unchanged |
 
 Problems found and fixed during the rehearsal:
@@ -166,7 +168,7 @@ Problems found and fixed during the rehearsal:
 
 **Still open: nothing here was done on the real Hostinger staging host.** The following need the account and cannot be
 verified from a laptop:
-- [ ] PHP version/extensions, limits, `mysqldump` and `openssl` available, MySQL vs MariaDB (`docs/HOSTINGER_CHECKLIST.md`).
+- [ ] PHP version/extensions, limits, `mysqldump` and `openssl` available, and which engine the host runs (`docs/HOSTINGER_CHECKLIST.md`). Both engines are now tested on a laptop (below), so this is only a check of what the host has.
 - [ ] HTTPS and the secure session cookie behind Hostinger's proxy (check the `Secure` flag on the session cookie and that
       `http://` redirects to `https://`).
 - [ ] Cron on the host (every-minute scheduler allowed; the nightly backups run and the files appear).
