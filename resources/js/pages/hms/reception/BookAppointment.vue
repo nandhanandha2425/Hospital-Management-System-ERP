@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input';
 import { useSpecialtyFilter } from '@/composables/useSpecialtyFilter';
 import HmsPage from '@/layouts/hms/HmsPage.vue';
 import { router, usePage } from '@inertiajs/vue3';
-import { CalendarClock, CalendarPlus, UserX, XCircle } from 'lucide-vue-next';
+import { CalendarClock, CalendarPlus, Globe, UserX, XCircle } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 /**
@@ -386,6 +386,7 @@ const dayHeading = computed(() => (props.date ? formatDateLong(props.date) : '')
                                     </p>
                                 </div>
                                 <div class="flex flex-wrap items-center gap-2 sm:justify-end">
+                                    <StatusPill v-if="a.booked_online" tone="info" :icon="Globe">Online</StatusPill>
                                     <StatusPill :tone="pill(a).tone">{{ pill(a).label }}</StatusPill>
                                     <template v-if="a.status === 'booked'">
                                         <Button

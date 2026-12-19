@@ -164,6 +164,8 @@ export interface AppointmentRow {
     check_in_opens_at?: string;
     token: string | null; // set once checked in
     encounter_id: string | null;
+    /** Booked by the patient on the patient portal. */
+    booked_online?: boolean;
 }
 
 export interface DoctorQueue {

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\AppointmentSource;
 use App\Enums\AppointmentStatus;
 use App\Enums\VisitType;
 use App\Models\Concerns\BelongsToBranch;
@@ -31,7 +32,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property int|null $cancelled_by
  * @property string|null $cancel_reason
  * @property string|null $notes
- * @property int $created_by
+ * @property int|null $created_by null when the patient booked online
+ * @property AppointmentSource $source
+ * @property int|null $patient_account_id the portal account that booked it
  */
 class Appointment extends Model
 {
@@ -52,7 +55,12 @@ class Appointment extends Model
         'cancel_reason',
         'notes',
         'created_by',
+        'source',
+        'patient_account_id',
     ];
+
+    /** @var array<string, mixed> */
+    protected $attributes = ['source' => 'staff'];
 
     protected function casts(): array
     {
@@ -63,6 +71,7 @@ class Appointment extends Model
             'status' => AppointmentStatus::class,
             'cancelled_at' => 'immutable_datetime',
             'notes' => 'encrypted',
+            'source' => AppointmentSource::class,
         ];
     }
 
@@ -88,6 +97,18 @@ class Appointment extends Model
     public function canceller(): BelongsTo
     {
         return $this->belongsTo(User::class, 'cancelled_by');
+    }
+
+    /** @return BelongsTo<PatientAccount, $this> */
+    public function patientAccount(): BelongsTo
+    {
+        return $this->belongsTo(PatientAccount::class);
+    }
+
+    /** True when the patient booked it through the patient portal. */
+    public function bookedOnline(): bool
+    {
+        return $this->source === AppointmentSource::PatientPortal;
     }
 
     /** @return HasOne<Encounter, $this> */

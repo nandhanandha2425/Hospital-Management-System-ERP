@@ -147,6 +147,8 @@ and at least monthly afterwards.
 | `LOG_LEVEL` (warning or higher) | |
 | Log files outside the web root and rotated (check disk use) | |
 | Disk quota vs. backup size (measure after the first backup) | |
+| Patient portal: `HMS_SMS_DRIVER` is `disabled` until a DLT-registered SMS provider is connected (`docs/patient-portal.md`); `HMS_PORTAL_HELP_PHONE` is the real help desk number | |
+| Outbound HTTPS from PHP to the SMS provider's API is allowed (needed once a provider is connected) | |
 
 ## 9. Go / no-go
 

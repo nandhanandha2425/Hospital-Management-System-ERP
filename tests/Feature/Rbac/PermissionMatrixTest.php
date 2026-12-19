@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Gate;
 | permission can never land in another role's column by accident.
 */
 const EXPECTED_PERMISSIONS = [
-    'patients.view', 'patients.create', 'patients.edit', 'patients.merge',
+    'patients.view', 'patients.create', 'patients.edit', 'patients.merge', 'patients.portal.verify',
     'appointments.view', 'appointments.create', 'appointments.edit', 'appointments.cancel', 'appointments.checkin',
     'queue.view', 'queue.manage',
     'vitals.view', 'vitals.create', 'vitals.edit',
@@ -31,7 +31,7 @@ const EXPECTED_PERMISSIONS = [
 
 const EXPECTED_MATRIX = [
     'receptionist' => [
-        'patients.view', 'patients.create', 'patients.edit',
+        'patients.view', 'patients.create', 'patients.edit', 'patients.portal.verify',
         'appointments.view', 'appointments.create', 'appointments.edit', 'appointments.cancel', 'appointments.checkin',
         'queue.view', 'queue.manage',
         'vitals.view', 'vitals.create', 'vitals.edit',

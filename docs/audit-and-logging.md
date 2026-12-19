@@ -54,6 +54,7 @@ Use `module.event` or `module.sub.event`: lower case, dot separated, `[a-z0-9_]`
 - `refund.requested`, `refund.approved`, `refund.issued`
 - `user.created`, `user.deactivated`, `user.role_changed`
 - `auth.login`, `auth.logout`, `auth.failed`, `auth.lockout`
+- `patient_portal.code_sent`, `patient_portal.signed_in`, `patient_portal.link_approved`, `patient_portal.document_opened` (full list in `docs/patient-portal.md`). Actions taken by a patient in the portal are written with `AuditLogger::recordForPatient()`: `user_id` is empty and `patient_account_id` is in the metadata.
 
 Per `DECISIONS.md`, these are always audited: chart opens (`*.viewed`), creates, edits, cancels, approvals and refunds.
 

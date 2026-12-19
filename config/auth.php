@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\PatientAccount;
 use App\Models\User;
 
 return [
@@ -42,6 +43,13 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
+
+        // Patient portal. Separate from staff: a patient session never carries staff
+        // permissions, and signing in as one logs the other out (PatientPortalSession).
+        'patient' => [
+            'driver' => 'session',
+            'provider' => 'patient_accounts',
+        ],
     ],
 
     /*
@@ -65,6 +73,11 @@ return [
         'users' => [
             'driver' => 'eloquent',
             'model' => env('AUTH_MODEL', User::class),
+        ],
+
+        'patient_accounts' => [
+            'driver' => 'eloquent',
+            'model' => PatientAccount::class,
         ],
 
         // 'users' => [

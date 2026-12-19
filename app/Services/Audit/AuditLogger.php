@@ -75,6 +75,56 @@ class AuditLogger
         array $metadata = [],
         ?int $userId = null,
     ): AuditLog {
+        $request = $this->currentRequest();
+        $user = Auth::user();
+
+        return $this->write(
+            $action,
+            $entity,
+            $reason,
+            $metadata,
+            $userId ?? $this->intOrNull($user?->getAuthIdentifier()),
+            $this->resolveBranch($request, $user),
+            $request,
+        );
+    }
+
+    /**
+     * Record something a patient did through the patient portal (signed in,
+     * booked, opened a report). Patients are not staff: `user_id` stays NULL and
+     * `metadata.patient_account_id` names the portal account.
+     *
+     * @param  Model|array{0: string, 1: int|string|null}|null  $entity
+     * @param  array<string, mixed>  $metadata  IDs and flags only, as for record()
+     */
+    public function recordForPatient(
+        string $action,
+        Model|array|null $entity,
+        int $patientAccountId,
+        ?int $branchId = null,
+        array $metadata = [],
+    ): AuditLog {
+        return $this->write(
+            $action,
+            $entity,
+            null,
+            ['patient_account_id' => $patientAccountId, ...$metadata],
+            null,
+            $branchId,
+            $this->currentRequest(),
+        );
+    }
+
+    /** @param  array<string, mixed>  $metadata */
+    private function write(
+        string $action,
+        Model|array|null $entity,
+        ?string $reason,
+        array $metadata,
+        ?int $userId,
+        ?int $branchId,
+        ?Request $request,
+    ): AuditLog {
         if (! preg_match(self::ACTION_PATTERN, $action) || strlen($action) > 100) {
             throw new InvalidAuditEntry("Invalid audit action '{$action}'. Use dotted lower-case names like 'patient.viewed'.");
         }
@@ -82,13 +132,11 @@ class AuditLogger
         MetadataGuard::assertSafe($metadata);
 
         [$entityType, $entityId] = $this->entityRef($entity);
-        $request = $this->currentRequest();
-        $user = Auth::user();
 
         $row = [
             'occurred_at' => CarbonImmutable::now('UTC')->format('Y-m-d H:i:s.u'),
-            'user_id' => $userId ?? $this->intOrNull($user?->getAuthIdentifier()),
-            'branch_id' => $this->resolveBranch($request, $user),
+            'user_id' => $userId,
+            'branch_id' => $branchId,
             'action' => $action,
             'entity_type' => $entityType,
             'entity_id' => $entityId,

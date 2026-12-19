@@ -17,7 +17,7 @@ Cost: no `HasRoles` API or wildcard permissions. If a later phase needs per-user
 
 | Module | Permissions |
 | --- | --- |
-| Patients | `patients.view` `patients.create` `patients.edit` `patients.merge` |
+| Patients | `patients.view` `patients.create` `patients.edit` `patients.merge` `patients.portal.verify` |
 | Appointments | `appointments.view` `appointments.create` `appointments.edit` `appointments.cancel` `appointments.checkin` |
 | Queue | `queue.view` `queue.manage` |
 | Vitals | `vitals.view` `vitals.create` `vitals.edit` |
@@ -37,7 +37,7 @@ In-patient (Phase 4): the receptionist and the doctor admit (`ipd.admit`), the n
 
 | Role | Permissions |
 | --- | --- |
-| `receptionist` | patients view/create/edit, all appointments, `queue.view`, `queue.manage`, vitals view/create/edit, `ipd.view`, `ipd.admit` |
+| `receptionist` | patients view/create/edit, `patients.portal.verify` (confirm online sign-ups), all appointments, `queue.view`, `queue.manage`, vitals view/create/edit, `ipd.view`, `ipd.admit` |
 | `doctor` | `patients.view`, `appointments.view`, `queue.view`, `vitals.view`, consultations view/create/edit/sign, prescriptions view/create/edit/cancel, lab orders view/create/cancel, `lab.results.view`, `ipd.view`, `ipd.admit`, `ipd.discharge` |
 | `nurse` | `patients.view`, `appointments.view`, `queue.view`, all vitals, `consultations.view`, `lab.orders.view`, `lab.samples.collect`, `ipd.view`, `ipd.beds.manage`, `ipd.transfer` |
 | `lab_technician` | `patients.view` (the patients module must show lab staff a limited view), `lab.orders.view`, `lab.samples.collect`, `lab.samples.receive`, `lab.results.view`, `lab.results.enter` |
@@ -127,7 +127,7 @@ class Patient extends Model
 
 ## Accounts and login
 
-- **No self-registration.** `/register` is gone (404). An admin creates accounts at `/admin/users` (`users.manage`). An admin sees and edits only users who share one of the admin's branches, and grants only those branches.
+- **No self-registration for staff.** `/register` is gone (404). (Patients have their own portal accounts on a separate `patient` guard with no roles or permissions: see `docs/patient-portal.md`.) An admin creates accounts at `/admin/users` (`users.manage`). An admin sees and edits only users who share one of the admin's branches, and grants only those branches.
 - A new account gets a 16-character generated password. It is rendered once in the response (`admin/users/Created`), never flashed to the session, logged or audited.
 - Accounts are deactivated, never deleted (`POST /admin/users/{id}/deactivate`). Deactivation rotates the remember token and deletes the user's database sessions. `EnsureUserIsActive` (web group) also logs out a deactivated user on their next request. Deactivated users fail login with the generic "credentials do not match" error.
 - Login is by email. Lockout comes after 5 failed attempts per email + IP, for 15 minutes (`LoginRequest::MAX_ATTEMPTS`, `LOCKOUT_SECONDS`).
