@@ -56,7 +56,7 @@ Run `SELECT VERSION();` in phpMyAdmin or via `mysql` over SSH.
 | Can the user run `mysqldump --single-transaction` without the PROCESS privilege? (run `backup-db.sh` once) | |
 
 Migrations must stay portable between MySQL 8 and MariaDB (see `docs/DECISIONS.md`).
-If the host is MariaDB, run the CI MySQL job's migrations against MariaDB once before go-live.
+MariaDB 10.11 was tested on a laptop (full suite, backup and restore, see `docs/STAGING_CHECKLIST.md`); if the host runs a different MariaDB version, repeat the migrations there once before go-live.
 
 ## 3. SSH and Git
 
