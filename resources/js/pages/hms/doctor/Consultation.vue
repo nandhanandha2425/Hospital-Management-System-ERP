@@ -406,7 +406,7 @@ const earlierText = (v: VitalsRecord) =>
                 </DialogHeader>
                 <DialogFooter class="gap-2 sm:gap-0">
                     <Button type="button" variant="outline" :class="touchButton" @click="confirmOpen = false">Keep editing</Button>
-                    <Button type="button" :class="touchButton" @click="sign">Sign &amp; complete</Button>
+                    <Button type="button" :class="touchButton" data-testid="confirm-sign" @click="sign">Yes, sign and complete</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

@@ -80,10 +80,10 @@ function open(e: QueueEntry) {
             <li
                 v-for="e in entries"
                 :key="e.encounter_id"
-                class="grid gap-3 rounded-xl border bg-card p-4 shadow-sm md:grid-cols-[5rem_minmax(0,1fr)_auto] md:items-center"
+                class="grid gap-3 rounded-xl border bg-card p-4 shadow-sm lg:grid-cols-[5rem_minmax(0,1fr)_auto] lg:items-center"
                 :class="e.status === 'in_consult' ? 'border-emerald-500/70' : ''"
             >
-                <div class="flex flex-row items-center gap-3 md:flex-col md:items-start md:gap-1">
+                <div class="flex flex-row items-center gap-3 lg:flex-col lg:items-start lg:gap-1">
                     <span class="inline-flex h-12 min-w-16 items-center justify-center rounded-lg border bg-muted px-3 font-mono text-lg font-bold">{{
                         e.token
                     }}</span>
@@ -104,7 +104,7 @@ function open(e: QueueEntry) {
                     </p>
                 </div>
 
-                <div class="flex flex-wrap gap-2 md:justify-end">
+                <div class="flex flex-wrap gap-2 lg:justify-end">
                     <Button
                         v-if="e.status !== 'in_consult'"
                         type="button"

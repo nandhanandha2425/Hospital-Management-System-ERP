@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import QuickLink from '@/components/hms/QuickLink.vue';
 import StatCard from '@/components/hms/StatCard.vue';
-import TextLink from '@/components/TextLink.vue';
 import DashboardPlaceholder from './DashboardPlaceholder.vue';
 
 defineProps<{
@@ -10,10 +10,10 @@ defineProps<{
 
 <template>
     <DashboardPlaceholder title="Nurse" href="/dashboards/nurse" description="Vitals and outpatient queues">
-        <ul class="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-            <li><TextLink href="/vitals/queue">Open vitals queue</TextLink></li>
-            <li><TextLink href="/lab/worklist">Open lab worklist</TextLink></li>
-            <li><TextLink href="/opd/desk">View OPD desk</TextLink></li>
+        <ul class="mt-4 flex flex-wrap gap-3">
+            <li><QuickLink primary href="/vitals/queue">Open vitals queue</QuickLink></li>
+            <li><QuickLink href="/lab/worklist">Open lab worklist</QuickLink></li>
+            <li><QuickLink href="/opd/desk">View OPD desk</QuickLink></li>
         </ul>
 
         <h2 class="mt-8 text-sm font-medium text-muted-foreground">Today, {{ stats.date }}</h2>

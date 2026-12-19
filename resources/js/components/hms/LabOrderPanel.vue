@@ -117,6 +117,7 @@ async function submit(item?: Item) {
                     <Button
                         type="button"
                         variant="ghost"
+                        class="h-11 w-full justify-start"
                         :disabled="selected.some((t) => t.id === test.id) || selected.length >= 30"
                         @click="
                             selected.push(test);
@@ -129,7 +130,7 @@ async function submit(item?: Item) {
             <ul>
                 <li v-for="test in selected" :key="test.id">
                     {{ test.name }}
-                    <Button type="button" size="sm" variant="ghost" @click="selected = selected.filter((t) => t.id !== test.id)">Remove</Button>
+                    <Button type="button" variant="ghost" class="h-10" @click="selected = selected.filter((t) => t.id !== test.id)">Remove</Button>
                 </li>
             </ul>
             <label class="block"

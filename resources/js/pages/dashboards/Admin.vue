@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import QuickLink from '@/components/hms/QuickLink.vue';
 import StatCard from '@/components/hms/StatCard.vue';
-import TextLink from '@/components/TextLink.vue';
 import DashboardPlaceholder from './DashboardPlaceholder.vue';
 
 defineProps<{
@@ -18,9 +18,9 @@ defineProps<{
 
 <template>
     <DashboardPlaceholder title="Administration" href="/dashboards/admin" description="Staff accounts, audit and reports">
-        <ul class="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-            <li><TextLink :href="route('admin.users.index')">Manage staff accounts</TextLink></li>
-            <li><TextLink href="/admin/doctor-schedules">Manage doctor schedules</TextLink></li>
+        <ul class="mt-4 flex flex-wrap gap-3">
+            <li><QuickLink primary :href="route('admin.users.index')">Manage staff accounts</QuickLink></li>
+            <li><QuickLink href="/admin/doctor-schedules">Manage doctor schedules</QuickLink></li>
         </ul>
 
         <h2 class="mt-8 text-sm font-medium text-muted-foreground">Accounts and security</h2>

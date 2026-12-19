@@ -116,7 +116,7 @@ const td = 'py-2 pr-4 text-right tabular-nums';
                 <table class="w-full text-sm" data-testid="report-opd">
                     <thead class="text-xs text-muted-foreground">
                         <tr>
-                            <th scope="col" class="py-2 pr-4 text-left font-medium">Day</th>
+                            <th scope="col" class="sticky left-0 bg-card py-2 pr-4 text-left font-medium">Day</th>
                             <th scope="col" :class="th">Visits</th>
                             <th scope="col" :class="th">Booked</th>
                             <th scope="col" :class="th">Walk-ins</th>
@@ -126,7 +126,9 @@ const td = 'py-2 pr-4 text-right tabular-nums';
                     </thead>
                     <tbody>
                         <tr v-for="row in report.opd.rows" :key="row.date" class="border-t">
-                            <th scope="row" class="py-2 pr-4 text-left font-normal">{{ dayLabel(row.date) }}</th>
+                            <th scope="row" class="sticky left-0 whitespace-nowrap bg-card py-2 pr-4 text-left font-normal">
+                                {{ dayLabel(row.date) }}
+                            </th>
                             <td :class="td">{{ row.visits }}</td>
                             <td :class="td">{{ row.appointments }}</td>
                             <td :class="td">{{ row.walk_ins }}</td>
@@ -136,7 +138,7 @@ const td = 'py-2 pr-4 text-right tabular-nums';
                     </tbody>
                     <tfoot class="border-t-2 font-semibold">
                         <tr>
-                            <th scope="row" class="py-2 pr-4 text-left">Total</th>
+                            <th scope="row" class="sticky left-0 bg-card py-2 pr-4 text-left">Total</th>
                             <td :class="td" data-testid="opd-total-visits">{{ report.opd.totals.visits }}</td>
                             <td :class="td">{{ report.opd.totals.appointments }}</td>
                             <td :class="td">{{ report.opd.totals.walk_ins }}</td>
@@ -160,7 +162,7 @@ const td = 'py-2 pr-4 text-right tabular-nums';
                 <table class="w-full text-sm" data-testid="report-admissions">
                     <thead class="text-xs text-muted-foreground">
                         <tr>
-                            <th scope="col" class="py-2 pr-4 text-left font-medium">Day</th>
+                            <th scope="col" class="sticky left-0 bg-card py-2 pr-4 text-left font-medium">Day</th>
                             <th scope="col" :class="th">Admitted</th>
                             <th scope="col" :class="th">Bed moves</th>
                             <th scope="col" :class="th">Discharged</th>
@@ -168,7 +170,9 @@ const td = 'py-2 pr-4 text-right tabular-nums';
                     </thead>
                     <tbody>
                         <tr v-for="row in report.admissions.rows" :key="row.date" class="border-t">
-                            <th scope="row" class="py-2 pr-4 text-left font-normal">{{ dayLabel(row.date) }}</th>
+                            <th scope="row" class="sticky left-0 whitespace-nowrap bg-card py-2 pr-4 text-left font-normal">
+                                {{ dayLabel(row.date) }}
+                            </th>
                             <td :class="td">{{ row.admitted }}</td>
                             <td :class="td">{{ row.transferred }}</td>
                             <td :class="td">{{ row.discharged }}</td>
@@ -176,7 +180,7 @@ const td = 'py-2 pr-4 text-right tabular-nums';
                     </tbody>
                     <tfoot class="border-t-2 font-semibold">
                         <tr>
-                            <th scope="row" class="py-2 pr-4 text-left">Total</th>
+                            <th scope="row" class="sticky left-0 bg-card py-2 pr-4 text-left">Total</th>
                             <td :class="td" data-testid="adm-total-admitted">{{ report.admissions.totals.admitted }}</td>
                             <td :class="td">{{ report.admissions.totals.transferred }}</td>
                             <td :class="td" data-testid="adm-total-discharged">{{ report.admissions.totals.discharged }}</td>
@@ -199,7 +203,7 @@ const td = 'py-2 pr-4 text-right tabular-nums';
                 <table class="w-full text-sm" data-testid="report-occupancy">
                     <thead class="text-xs text-muted-foreground">
                         <tr>
-                            <th scope="col" class="py-2 pr-4 text-left font-medium">Day</th>
+                            <th scope="col" class="sticky left-0 bg-card py-2 pr-4 text-left font-medium">Day</th>
                             <th scope="col" :class="th">Occupied</th>
                             <th scope="col" :class="th">Beds in service</th>
                             <th scope="col" :class="th">Occupancy</th>
@@ -207,7 +211,9 @@ const td = 'py-2 pr-4 text-right tabular-nums';
                     </thead>
                     <tbody>
                         <tr v-for="row in report.occupancy.rows" :key="row.date" class="border-t">
-                            <th scope="row" class="py-2 pr-4 text-left font-normal">{{ dayLabel(row.date) }}</th>
+                            <th scope="row" class="sticky left-0 whitespace-nowrap bg-card py-2 pr-4 text-left font-normal">
+                                {{ dayLabel(row.date) }}
+                            </th>
                             <td :class="td">{{ row.occupied }}</td>
                             <td :class="td">{{ row.beds }}</td>
                             <td :class="td">{{ percent(row.percent as number | null) }}</td>
@@ -233,7 +239,7 @@ const td = 'py-2 pr-4 text-right tabular-nums';
                 <table class="w-full text-sm" data-testid="report-payments">
                     <thead class="text-xs text-muted-foreground">
                         <tr>
-                            <th scope="col" class="py-2 pr-4 text-left font-medium">Day</th>
+                            <th scope="col" class="sticky left-0 bg-card py-2 pr-4 text-left font-medium">Day</th>
                             <th scope="col" :class="th">Payments</th>
                             <th scope="col" :class="th">Cash</th>
                             <th scope="col" :class="th">Card</th>
@@ -247,7 +253,9 @@ const td = 'py-2 pr-4 text-right tabular-nums';
                     </thead>
                     <tbody>
                         <tr v-for="row in report.payments.rows" :key="row.date" class="border-t">
-                            <th scope="row" class="py-2 pr-4 text-left font-normal">{{ dayLabel(row.date) }}</th>
+                            <th scope="row" class="sticky left-0 whitespace-nowrap bg-card py-2 pr-4 text-left font-normal">
+                                {{ dayLabel(row.date) }}
+                            </th>
                             <td :class="td">{{ row.payments }}</td>
                             <td :class="td">{{ formatRupees(num(row, 'cash_paise')) }}</td>
                             <td :class="td">{{ formatRupees(num(row, 'card_paise')) }}</td>
@@ -261,7 +269,7 @@ const td = 'py-2 pr-4 text-right tabular-nums';
                     </tbody>
                     <tfoot class="border-t-2 font-semibold">
                         <tr>
-                            <th scope="row" class="py-2 pr-4 text-left">Total</th>
+                            <th scope="row" class="sticky left-0 bg-card py-2 pr-4 text-left">Total</th>
                             <td :class="td">{{ report.payments.totals.payments }}</td>
                             <td :class="td">{{ formatRupees(report.payments.totals.cash_paise) }}</td>
                             <td :class="td">{{ formatRupees(report.payments.totals.card_paise) }}</td>
