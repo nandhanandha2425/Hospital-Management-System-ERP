@@ -31,6 +31,13 @@ class PrescriptionController extends Controller
         return response()->json($service->update($prescription, $request->user(), $request->validated()));
     }
 
+    public function sign(Request $request, Prescription $prescription, PrescriptionService $service)
+    {
+        Gate::authorize('update', $prescription);
+
+        return response()->json($service->sign($prescription, $request->user()));
+    }
+
     public function cancel(CancelPrescriptionRequest $request, Prescription $prescription, PrescriptionService $service)
     {
         Gate::authorize('cancel', $prescription);

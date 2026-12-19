@@ -24,6 +24,7 @@ class Dispensing extends Model
         'dispensed_by',
         'dispensed_at',
         'note',
+        'idempotency_key',
     ];
 
     protected static function booted(): void

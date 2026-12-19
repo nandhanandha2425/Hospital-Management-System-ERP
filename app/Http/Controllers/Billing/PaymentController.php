@@ -19,6 +19,7 @@ class PaymentController extends Controller
             $request->amountPaise(),
             $request->paymentMethod(),
             $request->validated('reference'),
+            $request->validated('idempotency_key'),
         );
 
         return to_route('billing.invoices.show', $invoice)->with('status', "Payment recorded. Receipt {$payment->receipt_no}.");

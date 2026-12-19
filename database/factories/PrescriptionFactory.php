@@ -25,6 +25,14 @@ class PrescriptionFactory extends Factory
             'doctor_id' => fn (array $a) => Consultation::acrossBranches()->findOrFail($a['consultation_id'])->doctor_id,
             'status' => PrescriptionStatus::Active,
             'advice' => null,
+            'signed_at' => now(),
+            'signed_by' => fn (array $a) => Consultation::acrossBranches()->findOrFail($a['consultation_id'])->doctor_id,
         ];
+    }
+
+    /** A draft prescription the doctor has not signed yet. */
+    public function unsigned(): static
+    {
+        return $this->state(fn () => ['signed_at' => null, 'signed_by' => null]);
     }
 }

@@ -62,6 +62,7 @@ class Refund extends Model
         'decided_at',
         'decision_note',
         'refund_method',
+        'idempotency_key',
     ];
 
     /** Columns a `requested` row may change, and only while moving to approved/rejected. */

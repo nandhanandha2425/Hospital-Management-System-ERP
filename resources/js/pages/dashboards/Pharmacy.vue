@@ -17,7 +17,7 @@ defineProps<{ stats: { low_stock: number; expiring_30: number; expired_with_stoc
             <StatCard label="Low stock medicines" :value="stats.low_stock" tone="warn" href="/pharmacy/stock?low=1" />
             <StatCard label="Batches expiring in 30 days" :value="stats.expiring_30" tone="warn" href="/pharmacy/stock/expiry" />
             <StatCard label="Expired batches with stock" :value="stats.expired_with_stock" tone="warn" href="/pharmacy/stock/expiry" />
-            <StatCard label="Prescriptions waiting" :value="stats.awaiting_dispense" hint="Active, nothing dispensed yet" />
+            <StatCard label="Prescriptions waiting" :value="stats.awaiting_dispense" hint="Signed, nothing dispensed yet" href="/pharmacy/queue" />
         </div>
     </DashboardPlaceholder>
 </template>

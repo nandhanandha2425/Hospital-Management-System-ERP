@@ -23,7 +23,7 @@ class PaymentService
 {
     public function __construct(private readonly NumberSequence $numbers) {}
 
-    public function record(User $actor, Invoice $invoice, int $amountPaise, PaymentMethod $method, ?string $reference): Payment
+    public function record(User $actor, Invoice $invoice, int $amountPaise, PaymentMethod $method, ?string $reference, ?string $idempotencyKey = null): Payment
     {
         Gate::forUser($actor)->authorize('pay', $invoice);
         $reference = $reference !== null && trim($reference) !== '' ? trim($reference) : null;
@@ -34,10 +34,14 @@ class PaymentService
             throw ValidationException::withMessages(['amount' => 'The amount must be more than zero.']);
         }
 
-        return DB::transaction(function () use ($actor, $invoice, $amountPaise, $method, $reference) {
+        return DB::transaction(function () use ($actor, $invoice, $amountPaise, $method, $reference, $idempotencyKey) {
             // Lock order is encounter, then invoice, as in InvoiceService (a full payment may update the encounter's fee status).
             $encounter = $invoice->encounter_id !== null ? Encounter::query()->lockForUpdate()->findOrFail($invoice->encounter_id) : null;
             $locked = Invoice::query()->lockForUpdate()->findOrFail($invoice->id);
+            // A repeated click or a retried request carries the same key: return the first payment, record nothing new.
+            if ($idempotencyKey !== null && ($existing = Payment::query()->where('invoice_id', $locked->id)->where('idempotency_key', $idempotencyKey)->first()) !== null) {
+                return $existing;
+            }
             if ($locked->status !== InvoiceStatus::Issued) {
                 throw ValidationException::withMessages(['invoice' => 'Payments can only be recorded against an issued invoice.']);
             }
@@ -54,6 +58,7 @@ class PaymentService
                 'reference' => $reference,
                 'received_by' => $actor->id,
                 'received_at' => now(),
+                'idempotency_key' => $idempotencyKey,
             ]);
             $after = InvoiceTotals::for($locked);
             $feePaid = $encounter !== null && $this->settleConsultationFee($locked, $encounter, $after);

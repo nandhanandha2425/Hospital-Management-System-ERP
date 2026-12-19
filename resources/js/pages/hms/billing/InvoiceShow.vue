@@ -48,7 +48,14 @@ const title = computed(() => (props.invoice.invoice_no ? `Invoice ${props.invoic
 
 /* Payment. */
 const methods = ['cash', 'card', 'upi', 'other'] as const;
-const pay = useForm({ amount: paiseToRupeeInput(Math.max(0, props.invoice.balance_paise)), method: 'cash', reference: '' });
+const newKey = () => crypto.randomUUID();
+// One key per payment form: a repeated click or a retried request can never record the payment twice.
+const pay = useForm({
+    amount: paiseToRupeeInput(Math.max(0, props.invoice.balance_paise)),
+    method: 'cash',
+    reference: '',
+    idempotency_key: newKey(),
+});
 const payPaise = computed(() => rupeesToPaise(pay.amount));
 const needsReference = computed(() => pay.method === 'card' || pay.method === 'upi');
 const amountError = computed(() => {
@@ -63,7 +70,12 @@ function recordPayment() {
     if (amountError.value || referenceMissing.value) return;
     pay.post(`${base.value}/payments`, {
         preserveScroll: true,
-        onSuccess: () => pay.reset('reference'),
+        onSuccess: () => {
+            pay.reset('reference');
+            pay.idempotency_key = newKey();
+            // Suggest what is still owed, not the amount just paid.
+            pay.amount = paiseToRupeeInput(Math.max(0, props.invoice.balance_paise));
+        },
     });
 }
 
@@ -182,7 +194,7 @@ function cancel(reason: string) {
             </form>
         </section>
 
-        <RefundPanel v-if="invoice.status === 'issued'" :invoice-id="String(invoice.id)" />
+        <RefundPanel v-if="invoice.status === 'issued'" :invoice-id="String(invoice.id)" :refresh-key="invoice.balance_paise" />
 
         <ReasonDialog
             v-model:open="cancelOpen"

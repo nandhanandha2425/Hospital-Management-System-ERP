@@ -33,6 +33,14 @@ class LabOrderService
             if ($tests->contains('is_active', false)) {
                 throw ValidationException::withMessages(['test_ids' => 'Select only active tests.']);
             }
+            // A repeated click, or a test already on its way: never order (and bill) the same test twice for one visit.
+            // A test whose result is already approved, or that was cancelled, can be ordered again.
+            $pending = LabOrderItem::query()->whereIn('lab_test_id', $tests->pluck('id'))
+                ->whereNotIn('status', [LabItemStatus::Approved->value, LabItemStatus::Cancelled->value])
+                ->whereHas('order', fn ($q) => $q->where('encounter_id', $encounter->id))->pluck('test_name');
+            if ($pending->isNotEmpty()) {
+                throw ValidationException::withMessages(['test_ids' => 'Already ordered for this visit: '.$pending->unique()->implode(', ').'.']);
+            }
             $order = LabOrder::create([
                 'branch_id' => $encounter->branch_id,
                 'encounter_id' => $encounter->id,

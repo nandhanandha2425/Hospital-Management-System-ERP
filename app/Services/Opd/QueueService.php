@@ -50,7 +50,7 @@ class QueueService
     {
         $doctorId = $doctor instanceof User ? (int) $doctor->getKey() : $doctor;
 
-        return $this->forDoctors([$doctorId], $date)->get($doctorId, collect());
+        return $this->forDoctors([$doctorId], $date)->get($doctorId, new \Illuminate\Database\Eloquent\Collection);
     }
 
     /**

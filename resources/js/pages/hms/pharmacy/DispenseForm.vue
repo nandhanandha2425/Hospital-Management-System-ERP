@@ -32,6 +32,8 @@ const props = defineProps<{
     maxQuantity: number;
 }>();
 const form = useForm({
+    // One key per open form: a repeated click can never dispense twice.
+    idempotency_key: crypto.randomUUID(),
     items: props.items.map((item) => ({
         prescription_item_id: item.id,
         medicine_id: item.medicine?.id,

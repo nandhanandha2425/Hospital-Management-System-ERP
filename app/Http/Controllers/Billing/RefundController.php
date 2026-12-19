@@ -53,6 +53,7 @@ class RefundController extends Controller
             $request->user(),
             (int) $request->validated('amount_paise'),
             (string) $request->validated('reason'),
+            $request->validated('idempotency_key'),
         );
 
         return $request->wantsJson()

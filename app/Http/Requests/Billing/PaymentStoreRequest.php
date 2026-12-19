@@ -14,6 +14,7 @@ class PaymentStoreRequest extends FormRequest
     {
         return [
             'amount' => ['required', 'string', 'regex:'.Money::RUPEE_PATTERN],
+            'idempotency_key' => ['nullable', 'string', 'max:64'],
             'method' => ['required', 'string', Rule::enum(PaymentMethod::class)],
             'reference' => ['nullable', 'string', 'max:100', Rule::requiredIf(fn () => in_array($this->input('method'), [PaymentMethod::Card->value, PaymentMethod::Upi->value], true))],
         ];

@@ -16,6 +16,9 @@ use Tests\TestCase;
 
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
+    // Pin the clock to midday in the hospital's timezone (06:30 UTC = 12:00 IST). Otherwise tests that
+    // compare "today" in UTC with "today" in India fail between 00:00 and 05:30 IST.
+    ->beforeEach(fn () => $this->travelTo(now()->utc()->setTime(6, 30)))
     ->in('Feature');
 
 /*

@@ -23,6 +23,7 @@ class RefundStoreRequest extends FormRequest
     {
         return [
             'amount_paise' => ['required', 'integer', 'min:1', 'max:100000000000'],
+            'idempotency_key' => ['nullable', 'string', 'max:64'],
             'reason' => ['required', 'string', 'min:'.RefundService::MIN_REASON, 'max:255'],
         ];
     }

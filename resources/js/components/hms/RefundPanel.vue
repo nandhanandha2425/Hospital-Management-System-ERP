@@ -19,7 +19,7 @@ import { computed, onMounted, ref, watch } from 'vue';
  * allowed (`can_request`, `can_decide`); the server re-checks every action, including that the approver
  * is not the requester. Never logs payloads.
  */
-const props = defineProps<{ invoiceId: string }>();
+const props = defineProps<{ invoiceId: string; refreshKey?: number }>();
 
 const state = ref<'loading' | 'ready' | 'error' | 'forbidden'>('loading');
 const data = ref<PanelResponse | null>(null);
@@ -93,6 +93,9 @@ async function send(url: string, body: Record<string, unknown>): Promise<boolean
     }
 }
 
+// One key per request form: a repeated click can never create a second refund request.
+const requestKey = ref(crypto.randomUUID());
+
 async function submitRequest() {
     const errors: Record<string, string> = {};
     const paise = parseRupeesToPaise(amount.value);
@@ -104,7 +107,8 @@ async function submitRequest() {
     formErrors.value = errors;
     if (Object.keys(errors).length || !selected.value || paise === null) return;
 
-    if (await send(selected.value.request_url, { amount_paise: paise, reason: reason.value.trim() })) {
+    if (await send(selected.value.request_url, { amount_paise: paise, reason: reason.value.trim(), idempotency_key: requestKey.value })) {
+        requestKey.value = crypto.randomUUID();
         notice.value = `Refund of ${formatRupees(paise)} requested. Another person with approval rights must approve it.`;
         amount.value = '';
         reason.value = '';
@@ -128,6 +132,8 @@ async function reject(note: string) {
 
 onMounted(load);
 watch(() => props.invoiceId, load);
+// A new payment on the invoice changes its balance: reload so the new receipt can be refunded without pressing Refresh.
+watch(() => props.refreshKey, load);
 </script>
 
 <template>
