@@ -37,20 +37,26 @@ class DailyReports
 
     public function __construct(private readonly OpdClock $clock) {}
 
+    /** Every report, in screen order. */
+    public const SECTIONS = ['opd', 'admissions', 'occupancy', 'payments'];
+
     /**
-     * @return array{days: list<string>, opd: array<string, mixed>, admissions: array<string, mixed>, occupancy: array<string, mixed>, payments: array<string, mixed>}
+     * Only the sections asked for are computed and returned, so a user who may see
+     * the payments report alone never receives the clinical counts.
+     *
+     * @param  list<string>  $sections  any of self::SECTIONS
+     * @return array{days: list<string>, opd?: array<string, mixed>, admissions?: array<string, mixed>, occupancy?: array<string, mixed>, payments?: array<string, mixed>}
      */
-    public function build(string $from, string $to, ?int $branchId = null): array
+    public function build(string $from, string $to, ?int $branchId = null, array $sections = self::SECTIONS): array
     {
         $days = $this->days($from, $to);
+        $report = ['days' => $days];
 
-        return [
-            'days' => $days,
-            'opd' => $this->opd($days, $branchId),
-            'admissions' => $this->admissions($days, $branchId),
-            'occupancy' => $this->occupancy($days, $branchId),
-            'payments' => $this->payments($days, $branchId),
-        ];
+        foreach (array_intersect(self::SECTIONS, $sections) as $section) {
+            $report[$section] = $this->{$section}($days, $branchId);
+        }
+
+        return $report;
     }
 
     /** @return list<string> hospital-local Y-m-d dates, oldest first */

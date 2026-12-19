@@ -14,7 +14,9 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * GET /reports  (reports.view)  The daily reports with date and branch filters.
+ * GET /reports  (reports.payments.view)  The daily reports with date and branch filters.
+ * The payments and refunds table needs reports.payments.view (admin, billing); the OPD, admissions and
+ * occupancy tables also need reports.view (admin), and are not even sent to anyone else.
  *
  * The route middleware holds the permission and audits the view. The branch filter can only
  * name one of the user's own branches, and the models' branch scope limits every query to
@@ -28,6 +30,8 @@ class ReportController extends Controller
         $user = $request->user();
         $today = $clock->today();
         $branches = Branch::query()->whereIn('id', $user->branchIds())->orderBy('name')->get(['id', 'name', 'code']);
+
+        $sections = $user->hasPermission('reports.view') ? DailyReports::SECTIONS : ['payments'];
 
         $defaults = ['from' => CarbonImmutable::parse($today)->subDays(6)->toDateString(), 'to' => $today, 'branch_id' => null];
         $input = $request->only(['from', 'to', 'branch_id']);
@@ -65,7 +69,7 @@ class ReportController extends Controller
             'branches' => $branches->map(fn (Branch $b) => ['id' => (int) $b->id, 'name' => $b->name, 'code' => $b->code])->values(),
             'max_days' => DailyReports::MAX_DAYS,
             'today' => $today,
-            'report' => $reports->build($filters['from'], $filters['to'], $filters['branch_id']),
+            'report' => $reports->build($filters['from'], $filters['to'], $filters['branch_id'], $sections),
         ]);
     }
 }

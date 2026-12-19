@@ -9,16 +9,23 @@ sent to it, so a report can be printed or shared without exposing patient record
 
 ## Who can see it
 
-`reports.view`, held by the **admin** only (see `docs/rbac.md`). Enforced on the server by the route (`can:reports.view`);
-other roles get 403 and guests go to the login page. Each view is written to the audit log as `reports.viewed`.
-The sidebar link is hidden for everyone else, but that is cosmetic.
+Two permissions (see `docs/rbac.md`):
+
+| Who | Permission | What the page shows |
+| --- | --- | --- |
+| Admin | `reports.payments.view` + `reports.view` | all four tables (OPD, admissions/discharges, bed occupancy, payments and refunds) |
+| Billing | `reports.payments.view` | the payments and refunds table only |
+| Everyone else | none | 403 (guests go to the login page) |
+
+The route needs `reports.payments.view`; the controller decides which tables to compute from `reports.view`, so billing never
+receives the OPD, admission or occupancy numbers, not even hidden in the page data. Each view is written to the audit log as
+`reports.viewed`. The sidebar link is hidden for roles without access, but that is cosmetic.
 
 Branches: every query goes through the branch scope, so a user only ever counts rows of the branches they belong to.
 The Branch filter can only name one of those branches; anything else shows "Choose one of your own branches" and the default
 view. A branch the user is not in cannot be reached by editing the URL.
 
-Not given to billing, reception or doctors. If the hospital wants the billing desk to see the payments table, that is a
-separate permission decision (it would need its own permission or a split of `reports.view`); it is not done here.
+Reception, doctors, nurses, lab and pharmacy do not get the reports.
 
 ## What each table counts
 

@@ -25,11 +25,11 @@ Cost: no `HasRoles` API or wildcard permissions. If a later phase needs per-user
 | Prescriptions | `prescriptions.view` `prescriptions.create` `prescriptions.edit` `prescriptions.cancel` `prescriptions.dispense` |
 | Lab | `lab.orders.view` `lab.orders.create` `lab.orders.cancel` `lab.samples.collect` `lab.samples.receive` `lab.results.view` `lab.results.enter` `lab.results.approve` |
 | Pharmacy | `pharmacy.stock.view` `pharmacy.stock.manage` `pharmacy.stock.adjust` |
-| Billing | `billing.invoices.view` `billing.invoices.create` `billing.invoices.edit` `billing.payments.create` `billing.refunds.request` `billing.refunds.approve` `billing.prices.manage` |
+| Billing | `billing.invoices.view` `billing.invoices.create` `billing.invoices.edit` `billing.payments.create` `billing.refunds.request` `billing.refunds.approve` `billing.prices.manage` `reports.payments.view` |
 | IPD | `ipd.view` `ipd.admit` `ipd.beds.manage` `ipd.transfer` `ipd.discharge` |
-| Admin | `users.manage` `audit.view` `reports.view` |
+| Admin | `users.manage` `audit.view` `reports.view` `reports.payments.view` |
 
-Reports (Phase 5): `reports.view` (admin only) opens the daily reports at `/reports`, branch-scoped and audited (`docs/reports.md`).
+Reports (Phase 5): `reports.payments.view` opens the daily reports at `/reports` (admin and billing), branch-scoped and audited. Billing sees the payments and refunds table only; `reports.view` (admin only) adds the OPD, admissions and occupancy tables (`docs/reports.md`).
 
 In-patient (Phase 4): the receptionist and the doctor admit (`ipd.admit`), the nurse transfers (`ipd.transfer`), the doctor discharges (`ipd.discharge`); the receptionist, doctor, nurse and admin can view the ward (`ipd.view`). `ipd.beds.manage` is held by the nurse but has no screen yet (bed set-up is seeded; see docs/inpatient.md).
 
@@ -42,8 +42,8 @@ In-patient (Phase 4): the receptionist and the doctor admit (`ipd.admit`), the n
 | `nurse` | `patients.view`, `appointments.view`, `queue.view`, all vitals, `consultations.view`, `lab.orders.view`, `lab.samples.collect`, `ipd.view`, `ipd.beds.manage`, `ipd.transfer` |
 | `lab_technician` | `patients.view` (the patients module must show lab staff a limited view), `lab.orders.view`, `lab.samples.collect`, `lab.samples.receive`, `lab.results.view`, `lab.results.enter` |
 | `pharmacist` | `patients.view`, `prescriptions.view`, `prescriptions.dispense`, `pharmacy.stock.view`, `pharmacy.stock.manage` |
-| `billing` | `patients.view`, `appointments.view`, billing invoices view/create/edit, `billing.payments.create`, `billing.refunds.request` |
-| `admin` | `users.manage`, `audit.view`, `reports.view`, `billing.refunds.approve`, `billing.prices.manage`, `patients.view`, `patients.merge`, `ipd.view`. No `consultations.*`, no vitals writes. |
+| `billing` | `patients.view`, `appointments.view`, billing invoices view/create/edit, `billing.payments.create`, `billing.refunds.request`, `reports.payments.view` |
+| `admin` | `users.manage`, `audit.view`, `reports.view`, `reports.payments.view`, `billing.refunds.approve`, `billing.prices.manage`, `patients.view`, `patients.merge`, `ipd.view`. No `consultations.*`, no vitals writes. |
 
 | Bundle (not a login role) | Requires | Adds |
 | --- | --- | --- |
