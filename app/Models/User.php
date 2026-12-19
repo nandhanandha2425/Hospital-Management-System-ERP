@@ -6,6 +6,7 @@ namespace App\Models;
 use App\Services\Rbac\PermissionRegistry;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -17,6 +18,7 @@ use InvalidArgumentException;
  * @property string $name
  * @property string $email
  * @property string|null $staff_id
+ * @property int|null $department_id Doctor specialty; only meaningful for the doctor role.
  * @property bool $is_active
  * @property bool $must_change_password
  * @property Carbon|null $password_changed_at
@@ -83,6 +85,12 @@ class User extends Authenticatable
     public function roles(): BelongsToMany
     {
         return $this->belongsToMany(Role::class)->withTimestamps();
+    }
+
+    /** @return BelongsTo<Department, $this> */
+    public function department(): BelongsTo
+    {
+        return $this->belongsTo(Department::class);
     }
 
     /** @return BelongsToMany<Branch, $this> */

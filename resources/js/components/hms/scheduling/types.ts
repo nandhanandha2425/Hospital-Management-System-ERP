@@ -8,6 +8,8 @@ export interface DoctorOption {
     id: string;
     name: string;
     department: string;
+    /** Id of the doctor's specialty, or null when none is assigned yet. */
+    department_id?: string | null;
 }
 
 export interface SlotView {

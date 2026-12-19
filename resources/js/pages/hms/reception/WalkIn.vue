@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import FormField from '@/components/hms/FormField.vue';
 import PatientPicker from '@/components/hms/scheduling/PatientPicker.vue';
+import SpecialtyFilter from '@/components/hms/scheduling/SpecialtyFilter.vue';
 import type { DoctorOption, PatientOption } from '@/components/hms/scheduling/types';
 import { selectClass } from '@/components/hms/styles';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useSpecialtyFilter } from '@/composables/useSpecialtyFilter';
 import HmsPage from '@/layouts/hms/HmsPage.vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
 import { CalendarCheck, LogIn } from 'lucide-vue-next';
@@ -32,6 +34,13 @@ const form = useForm({
     patient_id: props.patient?.id ?? '',
     doctor_id: props.doctors.length === 1 ? props.doctors[0].id : '',
 });
+const doctorList = computed(() => props.doctors);
+const { specialty, specialties, hasUnassigned, available: filterAvailable, filtered: filteredDoctors } = useSpecialtyFilter(doctorList);
+// Changing the specialty never keeps a doctor who is no longer listed selected.
+watch(specialty, () => {
+    if (form.doctor_id && !filteredDoctors.value.some((d) => String(d.id) === String(form.doctor_id))) form.doctor_id = '';
+});
+
 watch(
     () => props.patient,
     (selected) => {
@@ -89,16 +98,27 @@ function checkIn() {
                 <form class="grid gap-5" @submit.prevent="checkIn">
                     <div class="grid items-start gap-5 md:grid-cols-2">
                         <PatientPicker v-model="patient" :endpoint="endpoints.patient_search" :error="form.errors.patient_id" />
-                        <FormField id="walk-in-doctor" label="Doctor" required :error="form.errors.doctor_id">
-                            <template #default="{ id, aria }">
-                                <select :id="id" v-model="form.doctor_id" v-bind="aria" :class="[selectClass, 'h-11']" required>
-                                    <option value="" disabled>{{ doctors.length ? 'Choose a doctor' : 'No doctors available' }}</option>
-                                    <option v-for="doctor in doctors" :key="doctor.id" :value="doctor.id">
-                                        {{ doctor.name }}{{ doctor.department ? ` (${doctor.department})` : '' }}
-                                    </option>
-                                </select>
-                            </template>
-                        </FormField>
+                        <div class="grid gap-5">
+                            <SpecialtyFilter
+                                v-if="filterAvailable"
+                                id="walk-in-specialty"
+                                v-model="specialty"
+                                :specialties="specialties"
+                                :has-unassigned="hasUnassigned"
+                            />
+                            <FormField id="walk-in-doctor" label="Doctor" required :error="form.errors.doctor_id">
+                                <template #default="{ id, aria }">
+                                    <select :id="id" v-model="form.doctor_id" v-bind="aria" :class="[selectClass, 'h-11']" required>
+                                        <option value="" disabled>
+                                            {{ filteredDoctors.length ? 'Choose a doctor' : 'No doctors in this specialty' }}
+                                        </option>
+                                        <option v-for="doctor in filteredDoctors" :key="doctor.id" :value="doctor.id">
+                                            {{ doctor.name }}{{ doctor.department ? ` (${doctor.department})` : '' }}
+                                        </option>
+                                    </select>
+                                </template>
+                            </FormField>
+                        </div>
                     </div>
 
                     <p

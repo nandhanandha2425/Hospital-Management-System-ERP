@@ -2,19 +2,21 @@
 import Heading from '@/components/Heading.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { Head } from '@inertiajs/vue3';
-import type { BranchOption, BundleOption, RoleOption, UserFormData } from './types';
+import type { BranchOption, BundleOption, DepartmentOption, RoleOption, UserFormData } from './types';
 import UserForm from './UserForm.vue';
 
 const props = defineProps<{
     roles: RoleOption[];
     bundles: BundleOption[];
     branches: BranchOption[];
+    departments: DepartmentOption[];
 }>();
 
 const initial: UserFormData = {
     name: '',
     email: '',
     staff_id: '',
+    department_id: null,
     roles: [],
     branches: props.branches.length === 1 ? [props.branches[0].id] : [],
 };
@@ -38,6 +40,7 @@ const initial: UserFormData = {
                 :roles="roles"
                 :bundles="bundles"
                 :branches="branches"
+                :departments="departments"
                 submit-label="Create account"
             />
         </div>

@@ -23,10 +23,19 @@ class QueuePresenter
 {
     public function __construct(private readonly OpdClock $clock) {}
 
-    /** @return array{id: string, name: string, department: string} */
+    /**
+     * `department` is the doctor's saved specialty, or "OPD" when none is assigned yet.
+     *
+     * @return array{id: string, name: string, department: string, department_id: string|null}
+     */
     public function doctor(User $doctor): array
     {
-        return ['id' => (string) $doctor->getKey(), 'name' => (string) $doctor->name, 'department' => 'OPD'];
+        return [
+            'id' => (string) $doctor->getKey(),
+            'name' => (string) $doctor->name,
+            'department' => (string) ($doctor->department?->name ?? 'OPD'),
+            'department_id' => $doctor->department_id === null ? null : (string) $doctor->department_id,
+        ];
     }
 
     /** @return array{id: string, uhid: string, full_name: string, sex: string, age_label: string} */

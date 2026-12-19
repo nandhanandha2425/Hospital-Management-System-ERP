@@ -36,6 +36,7 @@ export interface DoctorOption {
     id: string;
     name: string;
     department: string;
+    department_id?: string | null;
 }
 
 export interface VitalsRecord {
