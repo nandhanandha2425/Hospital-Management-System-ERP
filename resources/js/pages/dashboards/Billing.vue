@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { formatRupees, paymentMethodLabel } from '@/components/hms/money';
+import QuickLink from '@/components/hms/QuickLink.vue';
 import StatCard from '@/components/hms/StatCard.vue';
-import TextLink from '@/components/TextLink.vue';
 import DashboardPlaceholder from './DashboardPlaceholder.vue';
 
 defineProps<{
@@ -21,11 +21,11 @@ defineProps<{
         href="/dashboards/billing"
         description="Today's collections and invoices waiting for action in your branches"
     >
-        <div class="flex flex-wrap gap-4">
-            <TextLink href="/billing/invoices/new">New invoice</TextLink>
-            <TextLink href="/billing/invoices">Invoices</TextLink>
-            <TextLink href="/billing/outstanding">Outstanding balances</TextLink>
-            <TextLink href="/billing/refunds">Refunds</TextLink>
+        <div class="flex flex-wrap gap-3">
+            <QuickLink primary href="/billing/invoices/new">New invoice</QuickLink>
+            <QuickLink href="/billing/invoices">Invoices</QuickLink>
+            <QuickLink href="/billing/outstanding">Outstanding balances</QuickLink>
+            <QuickLink href="/billing/refunds">Refunds</QuickLink>
         </div>
         <div class="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
             <StatCard label="Invoices awaiting payment" :value="stats.awaiting_payment" tone="warn" href="/billing/invoices?status=issued" />

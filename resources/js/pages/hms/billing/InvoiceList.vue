@@ -65,12 +65,12 @@ function search() {
                 </caption>
                 <thead class="bg-muted text-left">
                     <tr>
-                        <th scope="col" class="px-3 py-2">Invoice</th>
-                        <th scope="col" class="px-3 py-2">Date</th>
-                        <th scope="col" class="px-3 py-2">Patient</th>
-                        <th scope="col" class="px-3 py-2">Status</th>
-                        <th scope="col" class="px-3 py-2 text-right">Total</th>
-                        <th scope="col" class="px-3 py-2 text-right">Balance</th>
+                        <th scope="col" class="px-2 py-2 lg:px-3">Invoice</th>
+                        <th scope="col" class="hidden px-2 py-2 lg:table-cell lg:px-3">Date</th>
+                        <th scope="col" class="px-2 py-2 lg:px-3">Patient</th>
+                        <th scope="col" class="px-2 py-2 lg:px-3">Status</th>
+                        <th scope="col" class="px-2 py-2 text-right lg:px-3">Total</th>
+                        <th scope="col" class="px-2 py-2 text-right lg:px-3">Balance</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -78,23 +78,24 @@ function search() {
                         <td colspan="6" class="px-3 py-6 text-center text-muted-foreground">No invoices match.</td>
                     </tr>
                     <tr v-for="row in invoices.data" :key="row.id" class="border-t">
-                        <th scope="row" class="px-3 py-2 text-left font-medium">
+                        <th scope="row" class="px-2 py-2 text-left font-medium lg:px-3">
                             <Link
                                 :href="row.status === 'draft' ? `/billing/invoices/${row.id}/edit` : `/billing/invoices/${row.id}`"
-                                class="underline underline-offset-4"
+                                class="inline-block whitespace-nowrap py-2 underline underline-offset-4"
                             >
                                 {{ row.invoice_no ?? `Draft #${row.id}` }}
                             </Link>
+                            <span class="block text-xs font-normal text-muted-foreground lg:hidden">{{ formatDate(row.date) }}</span>
                         </th>
-                        <td class="px-3 py-2">{{ formatDate(row.date) }}</td>
-                        <td class="px-3 py-2">
+                        <td class="hidden whitespace-nowrap px-2 py-2 lg:table-cell lg:px-3">{{ formatDate(row.date) }}</td>
+                        <td class="px-2 py-2 lg:px-3">
                             {{ row.patient }} <span class="block font-mono text-xs text-muted-foreground">{{ row.uhid }}</span>
                         </td>
-                        <td class="px-3 py-2">
+                        <td class="px-2 py-2 lg:px-3">
                             <StatusPill :tone="invoiceStatusTone[row.status]">{{ invoiceStatusLabel[row.status] ?? row.status }}</StatusPill>
                         </td>
-                        <td class="px-3 py-2 text-right tabular-nums">{{ formatRupees(row.total_paise) }}</td>
-                        <td class="px-3 py-2 text-right tabular-nums">
+                        <td class="whitespace-nowrap px-2 py-2 text-right tabular-nums lg:px-3">{{ formatRupees(row.total_paise) }}</td>
+                        <td class="whitespace-nowrap px-2 py-2 text-right tabular-nums lg:px-3">
                             <template v-if="row.balance_paise === null">—</template>
                             <template v-else-if="row.balance_paise <= 0">Paid</template>
                             <template v-else>{{ formatRupees(row.balance_paise) }}</template>

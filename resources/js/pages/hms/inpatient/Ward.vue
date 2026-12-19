@@ -60,13 +60,13 @@ defineProps<{
                             :class="{
                                 'border-primary/50 bg-accent hover:bg-accent/70': bed.state === 'available',
                                 'bg-card hover:bg-muted': bed.state === 'occupied',
-                                'bg-muted text-muted-foreground': bed.state === 'out_of_service',
+                                'bg-muted text-foreground/75': bed.state === 'out_of_service',
                             }"
                             :data-testid="`bed-${bed.code}`"
                             :data-state="bed.state"
                         >
-                            <span class="flex items-center justify-between gap-2">
-                                <span class="flex items-center gap-1.5 font-semibold">
+                            <span class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="flex items-center gap-1.5 whitespace-nowrap font-semibold">
                                     <component :is="bed.state === 'occupied' ? BedDouble : BedSingle" class="size-4" aria-hidden="true" />
                                     {{ bed.code }}
                                 </span>
@@ -78,7 +78,7 @@ defineProps<{
                                 <span class="font-medium">{{ bed.patient.name }}</span>
                                 <span class="font-mono text-xs text-muted-foreground">{{ bed.patient.uhid }}</span>
                             </span>
-                            <span v-else-if="bed.state === 'available'" class="text-xs text-muted-foreground">
+                            <span v-else-if="bed.state === 'available'" class="text-sm text-foreground/80">
                                 {{ can.admit ? 'Select to admit a patient here' : 'Free' }}
                             </span>
                         </component>

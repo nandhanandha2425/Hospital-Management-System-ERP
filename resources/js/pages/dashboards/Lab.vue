@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import QuickLink from '@/components/hms/QuickLink.vue';
 import StatCard from '@/components/hms/StatCard.vue';
-import TextLink from '@/components/TextLink.vue';
 import { usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import DashboardPlaceholder from './DashboardPlaceholder.vue';
@@ -24,10 +24,10 @@ function target(key: keyof typeof labels): string {
 </script>
 <template>
     <DashboardPlaceholder title="Laboratory" href="/dashboards/lab" description="Open tests across your branches">
-        <ul class="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-            <li><TextLink href="/lab/worklist">Open lab worklist</TextLink></li>
-            <li v-if="permissions.includes('lab.results.enter')"><TextLink href="/lab-results/entry">Enter results</TextLink></li>
-            <li v-if="permissions.includes('lab.results.approve')"><TextLink href="/lab-results/approvals">Approve results</TextLink></li>
+        <ul class="mt-4 flex flex-wrap gap-3">
+            <li><QuickLink primary href="/lab/worklist">Open lab worklist</QuickLink></li>
+            <li v-if="permissions.includes('lab.results.enter')"><QuickLink href="/lab-results/entry">Enter results</QuickLink></li>
+            <li v-if="permissions.includes('lab.results.approve')"><QuickLink href="/lab-results/approvals">Approve results</QuickLink></li>
         </ul>
         <div class="mt-4 grid grid-cols-2 gap-3 md:grid-cols-5">
             <StatCard
