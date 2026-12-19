@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
+use App\Models\Department;
 use App\Models\User;
 use App\Services\Auth\TwoFactorService;
 use App\Services\Rbac\PermissionRegistry;
@@ -33,7 +34,7 @@ class UserController extends Controller
     public function index(Request $request): Response
     {
         $users = $this->managedUsers($request)
-            ->with(['roles:id,name', 'branches:id,code'])
+            ->with(['roles:id,name', 'branches:id,code', 'department:id,name'])
             ->orderBy('name')
             ->paginate(50)
             ->through(fn (User $user) => $this->present($user));
@@ -62,6 +63,7 @@ class UserController extends Controller
                 'password' => $password,
             ]);
             $user->is_active = true;
+            $user->department_id = $data['department_id'];
             // The generated password is temporary: the user must choose their own at first login.
             $user->must_change_password = true;
             $user->save();
@@ -72,6 +74,7 @@ class UserController extends Controller
             audit('user.created', $user, metadata: [
                 'roles' => $this->sorted($data['roles']),
                 'branch_ids' => $this->sorted($data['branches']),
+                ...($data['department_id'] === null ? [] : ['department_id' => $data['department_id']]),
             ]);
 
             return $user;
@@ -88,7 +91,7 @@ class UserController extends Controller
     public function edit(Request $request, int $user): Response
     {
         $target = $this->findManaged($request, $user);
-        $target->load(['roles:id,name', 'branches:id,code']);
+        $target->load(['roles:id,name', 'branches:id,code', 'department:id,name']);
 
         return Inertia::render('admin/users/Edit', [
             ...$this->formOptions($request),
@@ -106,17 +109,27 @@ class UserController extends Controller
             throw ValidationException::withMessages(['roles' => 'You cannot remove your own admin role.']);
         }
 
-        DB::transaction(function () use ($target, $data, $admin) {
+        $before = ['department_id' => $target->department_id];
+
+        DB::transaction(function () use ($target, $data, $admin, $before) {
             $target->fill([
                 'name' => $data['name'],
                 'email' => $data['email'],
                 'staff_id' => $data['staff_id'] ?? null,
             ]);
+            $target->department_id = $data['department_id'];
             $changedFields = array_keys($target->getDirty());
             $target->save();
 
             if ($changedFields !== []) {
                 audit('user.updated', $target, metadata: ['fields' => $changedFields]);
+            }
+
+            if (in_array('department_id', $changedFields, true)) {
+                audit('user.specialty_changed', $target, metadata: [
+                    'from_department_id' => $before['department_id'],
+                    'to_department_id' => $data['department_id'],
+                ]);
             }
 
             $roleChange = $target->syncRoles($data['roles']);
@@ -235,7 +248,7 @@ class UserController extends Controller
     }
 
     /**
-     * @return array{name: string, email: string, staff_id?: string|null, roles: list<string>, branches: list<int>}
+     * @return array{name: string, email: string, staff_id?: string|null, department_id: int|null, roles: list<string>, branches: list<int>}
      */
     private function validated(Request $request, ?User $target = null): array
     {
@@ -245,6 +258,7 @@ class UserController extends Controller
             'name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'string', 'email', 'max:191', Rule::unique('users', 'email')->ignore($target?->id)],
             'staff_id' => ['nullable', 'string', 'max:32', 'regex:/^[A-Za-z0-9._-]+$/', Rule::unique('users', 'staff_id')->ignore($target?->id)],
+            'department_id' => ['nullable', 'integer', Rule::exists('departments', 'id')],
             'roles' => ['required', 'array', 'min:1'],
             'roles.*' => ['string', 'distinct', Rule::in($assignable)],
             'branches' => ['required', 'array', 'min:1'],
@@ -253,6 +267,10 @@ class UserController extends Controller
 
         $data['roles'] = array_values($data['roles']);
         $data['branches'] = array_map('intval', array_values($data['branches']));
+        // A specialty only applies to doctors; anyone else is saved without one.
+        $data['department_id'] = in_array('doctor', $data['roles'], true) && ($data['department_id'] ?? null) !== null
+            ? (int) $data['department_id']
+            : null;
 
         if (array_intersect($data['roles'], $this->registry->roleNames()) === []) {
             throw ValidationException::withMessages(['roles' => 'Choose at least one login role.']);
@@ -283,6 +301,7 @@ class UserController extends Controller
                 'label' => $this->registry->label($name),
                 'requires' => $this->registry->requiredRole($name),
             ], $this->registry->bundleNames()),
+            'departments' => Department::query()->orderBy('name')->get(['id', 'name']),
             'branches' => Branch::query()
                 ->whereIn('id', $this->admin($request)->branchIds())
                 ->orderBy('code')
@@ -298,6 +317,8 @@ class UserController extends Controller
             'name' => $user->name,
             'email' => $user->email,
             'staff_id' => $user->staff_id,
+            'department_id' => $user->department_id,
+            'department' => $user->department?->name,
             'is_active' => $user->isActive(),
             'two_factor_required' => $user->requiresTwoFactor(),
             'two_factor_enrolled' => $user->hasTwoFactorEnabled(),

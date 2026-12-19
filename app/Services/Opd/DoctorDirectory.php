@@ -34,6 +34,7 @@ class DoctorDirectory
     private function query(array $branchIds): Builder
     {
         return User::query()
+            ->with('department:id,name')
             ->where('is_active', true)
             ->whereHas('roles', fn (Builder $q) => $q->where('name', 'doctor'))
             ->whereHas('branches', fn (Builder $q) => $q->whereIn('branches.id', $branchIds === [] ? [0] : $branchIds));

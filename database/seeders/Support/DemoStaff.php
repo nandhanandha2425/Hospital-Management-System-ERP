@@ -3,6 +3,7 @@
 namespace Database\Seeders\Support;
 
 use App\Models\Branch;
+use App\Models\Department;
 use App\Models\User;
 use Illuminate\Support\Str;
 
@@ -66,6 +67,12 @@ final class DemoStaff
                 $user->syncBranches([$branch->id]);
             } else {
                 $user = User::query()->where('email', $email)->firstOrFail();
+            }
+
+            // Give the demo doctor their department, but never overwrite a specialty an admin set.
+            if ($user->department_id === null) {
+                $user->department_id = Department::query()->where('name', $department)->value('id');
+                $user->save();
             }
 
             $doctors[$department] = $user;
