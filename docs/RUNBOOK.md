@@ -34,8 +34,11 @@ any other investigation, and do not forward the affected data.
 
 ## 2. Deploy
 
-Pre-conditions: CI is green on `main`, the Pest MySQL job included, and the CI-built frontend
-artifact (`hms-<sha>.tar.gz`, containing `public/build/`) is available on the host.
+Pre-conditions: CI is green on `main`, the Pest MySQL job included, and the release file
+(`hms-<sha>.tar.gz`, built with `bash scripts/build-release.sh`, containing `public/build/`) is
+available on the host. The deploy script is the one already on the host: unpack the new release's
+`./scripts` first (`tar -xzf <release> -C "$HOME/hms" ./scripts`). Staging uses the same script with
+`DEPLOY_ENV=staging`; see `docs/STAGING_CHECKLIST.md`, which must be complete before production.
 
 1. Take a backup first (section 4). Confirm the file appeared.
 2. Announce the window to the clinical lead (the site will show maintenance mode).
@@ -94,6 +97,9 @@ lost or re-entered.
 
 ## 4. Backup and restore test
 
+The full picture (what is saved, the `.env`/APP_KEY rule, the record-and-link check
+`php artisan restore:verify`, and the rehearsal results) is in `docs/backup-and-restore.md`.
+
 ### 4.1 Take a backup
 
 ```bash
@@ -109,7 +115,10 @@ The file is `$BACKUP_DIR/hms-<UTC timestamp>.sql.gz.enc`. It is gzip-compressed,
 AES-256-CBC encrypted with PBKDF2. The script keeps the newest `BACKUP_KEEP` files
 (default 14).
 
-Schedule it with cron (see the checklist, section 5).
+Also save `.env` and `storage/app` (it holds the APP_KEY that decrypts staff two-factor secrets):
+`APP_DIR="$HOME/hms" BACKUP_PASSPHRASE_FILE=... bash scripts/backup-files.sh`.
+
+Schedule both with cron (see the checklist, section 5).
 
 ### 4.2 Verify a backup by restoring it into a scratch database
 
@@ -125,7 +134,9 @@ and row counts, then drops the scratch database. Set `KEEP_SCRATCH=1` only when 
 to inspect it, and drop it afterwards. The scratch database holds real data if the source
 does, so treat it with the same care.
 
-Compare the table counts with the expected ones from the live database. Do not paste the
+Then check the restored copy has patient, visit, admission and billing records, linked:
+`php artisan restore:verify --database=hms_restore_test --expect-data` (use `KEEP_SCRATCH=1` for the restore,
+then drop the scratch database). Compare the table counts with the expected ones from the live database. Do not paste the
 counts into a ticket without checking they are not identifying (they normally are not).
 
 Schedule: before go-live, then at least monthly. Record each result.

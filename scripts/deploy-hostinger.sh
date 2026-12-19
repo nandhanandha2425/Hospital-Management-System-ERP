@@ -39,6 +39,16 @@
 
 set -euo pipefail
 
+# The release file is unpacked over scripts/, which includes this very file. Running from a
+# temporary copy keeps bash from reading a half-replaced script (this matters most when an
+# older release is restored during a rollback).
+if [ -z "${HMS_DEPLOY_COPY:-}" ]; then
+    self_copy=$(mktemp "${TMPDIR:-/tmp}/hms-deploy.XXXXXX")
+    cp "$0" "$self_copy"
+    HMS_DEPLOY_COPY=1 exec bash "$self_copy" "$@"
+fi
+trap 'rm -f "$0"' EXIT   # remove the temporary copy
+
 log()  { printf '\n==> %s\n' "$*"; }
 info() { printf '    %s\n' "$*"; }
 die()  { printf '\nERROR: %s\n' "$*" >&2; exit 1; }

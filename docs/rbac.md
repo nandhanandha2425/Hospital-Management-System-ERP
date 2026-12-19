@@ -29,6 +29,8 @@ Cost: no `HasRoles` API or wildcard permissions. If a later phase needs per-user
 | IPD | `ipd.view` `ipd.admit` `ipd.beds.manage` `ipd.transfer` `ipd.discharge` |
 | Admin | `users.manage` `audit.view` `reports.view` |
 
+Reports (Phase 5): `reports.view` (admin only) opens the daily reports at `/reports`, branch-scoped and audited (`docs/reports.md`).
+
 In-patient (Phase 4): the receptionist and the doctor admit (`ipd.admit`), the nurse transfers (`ipd.transfer`), the doctor discharges (`ipd.discharge`); the receptionist, doctor, nurse and admin can view the ward (`ipd.view`). `ipd.beds.manage` is held by the nurse but has no screen yet (bed set-up is seeded; see docs/inpatient.md).
 
 ## Roles and bundles
