@@ -4,6 +4,7 @@ namespace App\Services\Patients;
 
 use App\Enums\Gender;
 use App\Models\Patient;
+use App\Models\PatientAccount;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Rbac\BranchContext;
@@ -104,6 +105,62 @@ class PatientRegistrationService
                         'match_count' => count($matches),
                     ], $by->id);
                 }
+
+                return $patient;
+            });
+        } catch (UniqueConstraintViolationException $e) {
+            throw $this->raceToDuplicate($e, $identity);
+        }
+    }
+
+    /**
+     * Register the adult who signed up on the patient portal, in the branch they
+     * chose, from their verified mobile and the details they typed. There is no
+     * staff author (`created_by` is NULL, `registered_via` is patient_portal).
+     *
+     * Never links or reuses a record: when the duplicate check (re-run here,
+     * inside the transaction) finds anything, it throws and the caller sends the
+     * sign-up to Reception. A shared mobile number alone never matches.
+     *
+     * @throws DuplicatePatientException
+     * @throws ValidationException
+     */
+    public function registerFromPortal(PatientAccount $account, int $branchId): Patient
+    {
+        $clean = [
+            'branch_id' => $branchId,
+            'attributes' => $this->validateAttributes([
+                'name' => $account->name,
+                'gender' => $account->gender->value,
+                'dob' => $account->dob->format('Y-m-d'),
+                'mobile' => $account->mobile,
+            ]),
+        ];
+        $identity = $this->identity($clean);
+
+        try {
+            return DB::transaction(function () use ($clean, $identity, $account): Patient {
+                $matches = $this->detector->find($identity);
+                if ($matches !== []) {
+                    throw new DuplicatePatientException($matches, 'Online sign-up resembles an existing record');
+                }
+
+                $patient = new Patient([
+                    'branch_id' => $identity->branchId,
+                    'uhid' => $this->uhids->next($identity->branchId),
+                    ...$clean['attributes'],
+                    'name_normalized' => $identity->nameNormalized,
+                    'name_phonetic' => $identity->namePhonetic,
+                    'dedup_key' => $identity->dedupKey(),
+                    'created_by' => null,
+                    'registered_via' => 'patient_portal',
+                ]);
+                $patient->save();
+
+                $this->audit->recordForPatient('patient.created', $patient, (int) $account->id, $identity->branchId, [
+                    'duplicate_override' => false,
+                    'registered_via' => 'patient_portal',
+                ]);
 
                 return $patient;
             });
@@ -266,6 +323,19 @@ class PatientRegistrationService
      */
     private function validate(array $data, User $by): array
     {
+        $attributes = $this->validateAttributes($data);
+
+        return ['branch_id' => $this->branchId($data, $by), 'attributes' => $attributes];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     *
+     * @throws ValidationException
+     */
+    private function validateAttributes(array $data): array
+    {
         $validator = Validator::make($data, self::rules(), [
             'dob.required_without' => 'Enter the date of birth or an approximate age.',
             'age_years_approx.required_without' => 'Enter the date of birth or an approximate age.',
@@ -289,17 +359,14 @@ class PatientRegistrationService
         $dob = filled($valid['dob'] ?? null) ? (string) $valid['dob'] : null;
 
         return [
-            'branch_id' => $this->branchId($data, $by),
-            'attributes' => [
-                'name' => trim((string) preg_replace('/\s+/', ' ', (string) $valid['name'])),
-                'gender' => $valid['gender'],
-                'dob' => $dob,
-                'age_years_approx' => $dob === null ? (int) $valid['age_years_approx'] : null,
-                'mobile' => MobileNumber::normalize($valid['mobile']),
-                'guardian_name' => filled($valid['guardian_name'] ?? null) ? trim($valid['guardian_name']) : null,
-                'guardian_relation' => filled($valid['guardian_relation'] ?? null) ? trim($valid['guardian_relation']) : null,
-                'abha_id' => filled($valid['abha_id'] ?? null) ? trim($valid['abha_id']) : null,
-            ],
+            'name' => trim((string) preg_replace('/\s+/', ' ', (string) $valid['name'])),
+            'gender' => $valid['gender'],
+            'dob' => $dob,
+            'age_years_approx' => $dob === null ? (int) $valid['age_years_approx'] : null,
+            'mobile' => MobileNumber::normalize($valid['mobile']),
+            'guardian_name' => filled($valid['guardian_name'] ?? null) ? trim($valid['guardian_name']) : null,
+            'guardian_relation' => filled($valid['guardian_relation'] ?? null) ? trim($valid['guardian_relation']) : null,
+            'abha_id' => filled($valid['abha_id'] ?? null) ? trim($valid['abha_id']) : null,
         ];
     }
 

@@ -30,6 +30,7 @@ return [
         'patients.create' => 'Register patients',
         'patients.edit' => 'Edit patient demographics',
         'patients.merge' => 'Merge duplicate patient records',
+        'patients.portal.verify' => 'Confirm online sign-ups that resemble an existing record',
 
         // Appointments / OPD front desk
         'appointments.view' => 'View appointments',
@@ -103,7 +104,7 @@ return [
             'label' => 'Receptionist',
             'home' => 'dashboard.reception',
             'permissions' => [
-                'patients.view', 'patients.create', 'patients.edit',
+                'patients.view', 'patients.create', 'patients.edit', 'patients.portal.verify',
                 'appointments.view', 'appointments.create', 'appointments.edit', 'appointments.cancel', 'appointments.checkin',
                 'queue.view', 'queue.manage',
                 'vitals.view', 'vitals.create', 'vitals.edit',

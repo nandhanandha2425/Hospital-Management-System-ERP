@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import HmsPage from '@/layouts/hms/HmsPage.vue';
 import type { AppointmentRow, DoctorQueue, OpdDeskProps, QueueEntry, QueueStatus } from '@/types/hms';
-import { ArrowDown, ArrowUp, CalendarPlus, Footprints, LogIn, UserX, X } from 'lucide-vue-next';
+import { ArrowDown, ArrowUp, CalendarPlus, Footprints, Globe, LogIn, UserX, X } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 
 const props = defineProps<OpdDeskProps>();
@@ -244,6 +244,7 @@ const summaryLine = (q: DoctorQueue) =>
                                     </p>
                                 </div>
                                 <div class="flex flex-wrap items-center gap-2 sm:justify-end">
+                                    <StatusPill v-if="a.booked_online" tone="info" :icon="Globe">Online</StatusPill>
                                     <StatusPill :tone="statusView(a).tone">{{ statusView(a).label }}</StatusPill>
                                     <template v-if="a.status === 'booked'">
                                         <Button

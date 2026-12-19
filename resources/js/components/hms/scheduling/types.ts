@@ -38,6 +38,8 @@ export interface AppointmentRow {
     visit_type: VisitType;
     status: AppointmentStatus;
     is_overdue: boolean;
+    /** Booked by the patient on the patient portal. */
+    booked_online?: boolean;
 }
 
 export interface BookAppointmentProps {

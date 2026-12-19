@@ -42,5 +42,5 @@
 </tbody>
 </table>
 @endif
-<p class="muted">All amounts in Indian rupees. Synthetic demonstration data.</p>
+<p class="muted">All amounts in Indian rupees.@unless (app()->isProduction()) Synthetic demonstration data.@endunless</p>
 </body></html>

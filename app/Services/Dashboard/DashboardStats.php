@@ -2,6 +2,7 @@
 
 namespace App\Services\Dashboard;
 
+use App\Enums\AppointmentSource;
 use App\Enums\AppointmentStatus;
 use App\Enums\ConsultationStatus;
 use App\Enums\EncounterSource;
@@ -9,6 +10,7 @@ use App\Enums\EncounterStatus;
 use App\Enums\FeeStatus;
 use App\Enums\InvoiceStatus;
 use App\Enums\LabItemStatus;
+use App\Enums\PatientLinkStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\RefundStatus;
 use App\Models\Appointment;
@@ -17,6 +19,7 @@ use App\Models\Encounter;
 use App\Models\Invoice;
 use App\Models\LabOrderItem;
 use App\Models\Patient;
+use App\Models\PatientAccountLink;
 use App\Models\Payment;
 use App\Models\Refund;
 use App\Models\User;
@@ -66,6 +69,9 @@ class DashboardStats
             'in_consult' => (clone $today)->where('status', EncounterStatus::InConsult->value)->count(),
             'completed' => (clone $today)->where('status', EncounterStatus::Completed->value)->count(),
             'registered_today' => Patient::query()->whereBetween('created_at', [$from, $to])->count(),
+            'online_today' => Appointment::query()->whereBetween('slot_start', [$from, $to])
+                ->where('source', AppointmentSource::PatientPortal->value)->count(),
+            'signups_to_confirm' => PatientAccountLink::query()->where('status', PatientLinkStatus::Pending->value)->count(),
         ];
     }
 
