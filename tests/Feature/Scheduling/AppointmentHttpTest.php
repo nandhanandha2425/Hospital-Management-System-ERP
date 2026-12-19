@@ -387,8 +387,12 @@ it('renders the booking page through Inertia with static props only', function (
         ->assertJsonPath('props.endpoints.slots', url('/appointments/slots'))
         ->assertJsonPath('props.endpoints.patient_search', url('/patients/search'));
 
+    // The booking screen lists today's appointments (it used to say "0 on the list" whatever the day held).
+    $today = bookedAppointment(['start' => F::at('11:00', '2026-12-15')]);
+
     inertiaGet($this->reception, '/appointments/create')->assertOk()->assertJsonPath('component', 'hms/reception/BookAppointment')
-        ->assertJsonPath('props.appointments', []);
+        ->assertJsonPath('props.date', '2026-12-15')
+        ->assertJsonPath('props.appointments.0.id', (string) $today->id);
 });
 
 it('allows only front-desk roles to open the booking form', function () {
