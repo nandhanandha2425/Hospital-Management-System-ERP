@@ -6,6 +6,7 @@ import { type NavItem, type SharedData } from '@/types';
 import { Link, usePage } from '@inertiajs/vue3';
 import {
     Activity,
+    BedDouble,
     CalendarClock,
     CalendarDays,
     ClipboardCheck,
@@ -31,6 +32,7 @@ const mainNavItems = computed<NavItem[]>(() => {
         { title: 'Patients', href: '/patients/search', icon: UserRound, permission: 'patients.view' },
         { title: 'Appointments', href: '/appointments', icon: CalendarDays, permission: 'appointments.view' },
         { title: doctor ? 'My queue' : 'OPD desk', href: doctor ? '/opd/queue' : '/opd/desk', icon: ClipboardList, permission: 'queue.view' },
+        { title: 'Ward and beds', href: '/ward', icon: BedDouble, permission: 'ipd.view' },
         { title: 'Vitals queue', href: '/vitals/queue', icon: Activity, permission: 'vitals.view' },
         { title: 'Lab worklist', href: '/lab/worklist', icon: FlaskConical, permission: 'lab.samples.collect' },
         { title: 'Result entry', href: '/lab-results/entry', icon: ClipboardList, permission: 'lab.results.enter' },

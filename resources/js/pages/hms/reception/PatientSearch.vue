@@ -263,6 +263,9 @@ const fieldClass = 'h-10';
                     <Button v-if="can('appointments.checkin')" as-child variant="outline">
                         <Link href="/opd/walk-in" :data="visitData">Walk-in check-in</Link>
                     </Button>
+                    <Button v-if="can('ipd.admit')" as-child variant="outline">
+                        <Link href="/admissions/create" :data="visitData">Admit to ward</Link>
+                    </Button>
                 </div>
             </CardContent>
         </Card>

@@ -29,14 +29,14 @@ Cost: no `HasRoles` API or wildcard permissions. If a later phase needs per-user
 | IPD | `ipd.view` `ipd.admit` `ipd.beds.manage` `ipd.transfer` `ipd.discharge` |
 | Admin | `users.manage` `audit.view` `reports.view` |
 
-No role holds `queue.manage`, `ipd.admit` or `ipd.discharge` yet. Assign them in the config when those features are built.
+In-patient (Phase 4): the receptionist and the doctor admit (`ipd.admit`), the nurse transfers (`ipd.transfer`), the doctor discharges (`ipd.discharge`); the receptionist, doctor, nurse and admin can view the ward (`ipd.view`). `ipd.beds.manage` is held by the nurse but has no screen yet (bed set-up is seeded; see docs/inpatient.md).
 
 ## Roles and bundles
 
 | Role | Permissions |
 | --- | --- |
-| `receptionist` | patients view/create/edit, all appointments, `queue.view`, vitals view/create/edit |
-| `doctor` | `patients.view`, `appointments.view`, `queue.view`, `vitals.view`, consultations view/create/edit/sign, prescriptions view/create/edit/cancel, lab orders view/create/cancel, `lab.results.view`, `ipd.view` |
+| `receptionist` | patients view/create/edit, all appointments, `queue.view`, `queue.manage`, vitals view/create/edit, `ipd.view`, `ipd.admit` |
+| `doctor` | `patients.view`, `appointments.view`, `queue.view`, `vitals.view`, consultations view/create/edit/sign, prescriptions view/create/edit/cancel, lab orders view/create/cancel, `lab.results.view`, `ipd.view`, `ipd.admit`, `ipd.discharge` |
 | `nurse` | `patients.view`, `appointments.view`, `queue.view`, all vitals, `consultations.view`, `lab.orders.view`, `lab.samples.collect`, `ipd.view`, `ipd.beds.manage`, `ipd.transfer` |
 | `lab_technician` | `patients.view` (the patients module must show lab staff a limited view), `lab.orders.view`, `lab.samples.collect`, `lab.samples.receive`, `lab.results.view`, `lab.results.enter` |
 | `pharmacist` | `patients.view`, `prescriptions.view`, `prescriptions.dispense`, `pharmacy.stock.view`, `pharmacy.stock.manage` |
