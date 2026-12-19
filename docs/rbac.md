@@ -131,7 +131,7 @@ class Patient extends Model
 - A new account gets a 16-character generated password. It is rendered once in the response (`admin/users/Created`), never flashed to the session, logged or audited.
 - Accounts are deactivated, never deleted (`POST /admin/users/{id}/deactivate`). Deactivation rotates the remember token and deletes the user's database sessions. `EnsureUserIsActive` (web group) also logs out a deactivated user on their next request. Deactivated users fail login with the generic "credentials do not match" error.
 - Login is by email. Lockout comes after 5 failed attempts per email + IP, for 15 minutes (`LoginRequest::MAX_ATTEMPTS`, `LOCKOUT_SECONDS`).
-- Audit actions: `user.created`, `user.updated` (changed field names), `user.role_changed` (added/removed), `user.branches_changed`, `user.deactivated`, `user.reactivated`, plus the automatic `auth.*` events.
+- Audit actions: `user.created`, `user.updated` (changed field names), `user.role_changed` (added/removed), `user.branches_changed`, `user.specialty_changed` (doctor specialty from/to department id), `user.deactivated`, `user.reactivated`, plus the automatic `auth.*` events.
 - 2FA: `User::requiresTwoFactor()` is true for doctor, billing and admin. Enforcement is a later phase (skipped test in `AccountSecurityTest`).
 
 ## Home routing (`routes/hms.php`)

@@ -55,6 +55,7 @@ const reactivate = (user: ManagedUser) => router.post(route('admin.users.reactiv
                             <th scope="col" class="px-3 py-2">Email</th>
                             <th scope="col" class="px-3 py-2">Staff ID</th>
                             <th scope="col" class="px-3 py-2">Roles</th>
+                            <th scope="col" class="px-3 py-2">Specialty</th>
                             <th scope="col" class="px-3 py-2">Branches</th>
                             <th scope="col" class="px-3 py-2">Status</th>
                             <th scope="col" class="px-3 py-2"><span class="sr-only">Actions</span></th>
@@ -66,6 +67,12 @@ const reactivate = (user: ManagedUser) => router.post(route('admin.users.reactiv
                             <td class="px-3 py-2">{{ user.email }}</td>
                             <td class="px-3 py-2">{{ user.staff_id ?? '—' }}</td>
                             <td class="px-3 py-2">{{ user.roles.join(', ') }}</td>
+                            <td class="px-3 py-2">
+                                <template v-if="user.roles.includes('doctor')">
+                                    {{ user.department ?? 'Not assigned' }}
+                                </template>
+                                <template v-else>—</template>
+                            </td>
                             <td class="px-3 py-2">{{ user.branches.map((b) => b.code).join(', ') }}</td>
                             <td class="px-3 py-2">{{ user.is_active ? 'Active' : 'Deactivated' }}</td>
                             <td class="space-x-2 whitespace-nowrap px-3 py-2 text-right">
@@ -77,7 +84,7 @@ const reactivate = (user: ManagedUser) => router.post(route('admin.users.reactiv
                             </td>
                         </tr>
                         <tr v-if="users.data.length === 0">
-                            <td colspan="7" class="px-3 py-6 text-center text-muted-foreground">No staff accounts in your branches.</td>
+                            <td colspan="8" class="px-3 py-6 text-center text-muted-foreground">No staff accounts in your branches.</td>
                         </tr>
                     </tbody>
                 </table>

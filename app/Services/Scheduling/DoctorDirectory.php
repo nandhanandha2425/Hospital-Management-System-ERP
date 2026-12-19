@@ -27,7 +27,7 @@ class DoctorDirectory
      */
     public function list(array $branchIds): Collection
     {
-        return $this->query($branchIds)->orderBy('name')->get(['users.id', 'users.name']);
+        return $this->query($branchIds)->with('department:id,name')->orderBy('name')->get(['users.id', 'users.name', 'users.department_id']);
     }
 
     /** @param list<int> $branchIds */
@@ -36,9 +36,14 @@ class DoctorDirectory
         return $this->query($branchIds)->whereKey($doctorId)->first();
     }
 
-    /** @return array{id: string, name: string, department: string} the UI's DoctorOption */
+    /** @return array{id: string, name: string, department: string, department_id: string|null} the UI's DoctorOption */
     public static function option(User $doctor): array
     {
-        return ['id' => (string) $doctor->id, 'name' => $doctor->name, 'department' => ''];
+        return [
+            'id' => (string) $doctor->id,
+            'name' => $doctor->name,
+            'department' => (string) ($doctor->department?->name ?? ''),
+            'department_id' => $doctor->department_id === null ? null : (string) $doctor->department_id,
+        ];
     }
 }

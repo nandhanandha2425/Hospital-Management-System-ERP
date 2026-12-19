@@ -5,12 +5,14 @@ import ReasonDialog from '@/components/hms/ReasonDialog.vue';
 import { fillTemplate, getJson } from '@/components/hms/scheduling/api';
 import PatientPicker from '@/components/hms/scheduling/PatientPicker.vue';
 import SlotGrid from '@/components/hms/scheduling/SlotGrid.vue';
+import SpecialtyFilter from '@/components/hms/scheduling/SpecialtyFilter.vue';
 import type { AppointmentRow, BookAppointmentProps, PatientOption, SlotView, VisitType } from '@/components/hms/scheduling/types';
 import StatusPill from '@/components/hms/StatusPill.vue';
 import { selectClass, textareaClass } from '@/components/hms/styles';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { useSpecialtyFilter } from '@/composables/useSpecialtyFilter';
 import HmsPage from '@/layouts/hms/HmsPage.vue';
 import { router, usePage } from '@inertiajs/vue3';
 import { CalendarClock, CalendarPlus, UserX, XCircle } from 'lucide-vue-next';
@@ -40,6 +42,12 @@ watch(
     },
 );
 const doctorId = ref(props.doctor_id || (props.doctors.length === 1 ? props.doctors[0].id : ''));
+const doctorList = computed(() => props.doctors);
+const { specialty, specialties, hasUnassigned, available: filterAvailable, filtered: filteredDoctors } = useSpecialtyFilter(doctorList);
+// Changing the specialty never keeps a doctor who is no longer listed selected.
+watch(specialty, () => {
+    if (doctorId.value && !filteredDoctors.value.some((d) => d.id === doctorId.value)) doctorId.value = '';
+});
 const date = ref(props.date || props.today);
 const visitType = ref<VisitType>('new');
 const notes = ref('');
@@ -245,11 +253,20 @@ const dayHeading = computed(() => (props.date ? formatDateLong(props.date) : '')
                         />
 
                         <div class="grid gap-4 sm:grid-cols-2">
+                            <SpecialtyFilter
+                                v-if="filterAvailable"
+                                id="specialty"
+                                v-model="specialty"
+                                :specialties="specialties"
+                                :has-unassigned="hasUnassigned"
+                            />
                             <FormField id="doctor" label="Doctor" required :error="errors.doctor_id">
                                 <template #default="{ id, aria }">
                                     <select :id="id" v-model="doctorId" v-bind="aria" :class="[selectClass, 'h-11 text-base']">
-                                        <option value="" disabled>Choose a doctor</option>
-                                        <option v-for="d in doctors" :key="d.id" :value="d.id">
+                                        <option value="" disabled>
+                                            {{ filteredDoctors.length ? 'Choose a doctor' : 'No doctors in this specialty' }}
+                                        </option>
+                                        <option v-for="d in filteredDoctors" :key="d.id" :value="d.id">
                                             {{ d.name }}{{ d.department ? ` (${d.department})` : '' }}
                                         </option>
                                     </select>

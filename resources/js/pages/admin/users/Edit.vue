@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { Head, useForm } from '@inertiajs/vue3';
-import type { BranchOption, BundleOption, ManagedUser, RoleOption, UserFormData } from './types';
+import type { BranchOption, BundleOption, DepartmentOption, ManagedUser, RoleOption, UserFormData } from './types';
 import UserForm from './UserForm.vue';
 
 const props = defineProps<{
@@ -14,6 +14,7 @@ const props = defineProps<{
     roles: RoleOption[];
     bundles: BundleOption[];
     branches: BranchOption[];
+    departments: DepartmentOption[];
 }>();
 
 const resetForm = useForm({ reason: '' });
@@ -29,6 +30,7 @@ const initial: UserFormData = {
     name: props.user.name,
     email: props.user.email,
     staff_id: props.user.staff_id ?? '',
+    department_id: props.user.department_id,
     roles: [...props.user.roles],
     branches: props.user.branches.map((b) => b.id).filter((id) => manageable.has(id)),
 };
@@ -52,6 +54,7 @@ const initial: UserFormData = {
                 :roles="roles"
                 :bundles="bundles"
                 :branches="branches"
+                :departments="departments"
                 submit-label="Save changes"
             />
 
