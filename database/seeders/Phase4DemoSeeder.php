@@ -10,6 +10,7 @@ use App\Models\Ward;
 use App\Services\Inpatient\AdmissionService;
 use Database\Seeders\Support\DemoRoster;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Auth;
 use RuntimeException;
 
 /**
@@ -85,9 +86,15 @@ class Phase4DemoSeeder extends Seeder
             }
         }
 
+        // Act as the demo receptionist so the audit rows name who admitted each patient.
         $service = app(AdmissionService::class);
-        foreach (self::ADMISSIONS as $i => [$code, $reason]) {
-            $service->admit($patients[$i], $bedIds[$code], $reception, $doctor->id, $reason);
+        Auth::setUser($reception);
+        try {
+            foreach (self::ADMISSIONS as $i => [$code, $reason]) {
+                $service->admit($patients[$i], $bedIds[$code], $reception, $doctor->id, $reason);
+            }
+        } finally {
+            Auth::forgetUser();
         }
 
         $this->command?->info('Phase 4 demo data seeded: 3 wards, '.count($bedIds).' beds, '.count(self::ADMISSIONS).' admissions.');
