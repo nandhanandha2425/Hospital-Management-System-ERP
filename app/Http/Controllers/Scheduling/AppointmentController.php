@@ -19,9 +19,11 @@ use App\Services\Scheduling\DoctorDirectory;
 use App\Services\Scheduling\SchedulingException;
 use App\Services\Scheduling\Slot;
 use App\Services\Scheduling\SlotGenerator;
+use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
@@ -54,15 +56,7 @@ class AppointmentController extends Controller
         $day = SlotGenerator::localDay($request->validated('date') ?? now());
         $doctorId = AppointmentPolicy::seesOwnOnly($user) ? $user->id : $request->integer('doctor_id');
 
-        $rows = Appointment::query()
-            ->with(['patient', 'doctor:id,name'])
-            ->where('slot_start', '>=', $day->utc())
-            ->where('slot_start', '<', $day->addDay()->startOfDay()->utc())
-            ->when($doctorId, fn ($q) => $q->where('doctor_id', $doctorId))
-            ->orderBy('slot_start')
-            ->orderBy('id')
-            ->get()
-            ->map(fn (Appointment $a) => $this->present($a));
+        $rows = $this->dayRows($day, $doctorId);
 
         if ($request->wantsJson()) {
             return response()->json(['date' => $day->format('Y-m-d'), 'data' => $rows]);
@@ -71,7 +65,21 @@ class AppointmentController extends Controller
         return $this->page($request, $day->format('Y-m-d'), $doctorId ? (string) $doctorId : '', $rows->all());
     }
 
-    /** The booking screen, without a day list. */
+    /** The appointments of one local day, optionally for one doctor, as list rows. */
+    private function dayRows(CarbonInterface $day, ?int $doctorId): Collection
+    {
+        return Appointment::query()
+            ->with(['patient', 'doctor:id,name'])
+            ->where('slot_start', '>=', $day->utc())
+            ->where('slot_start', '<', $day->addDay()->startOfDay()->utc())
+            ->when($doctorId, fn ($q) => $q->where('doctor_id', $doctorId))
+            ->orderBy('slot_start')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (Appointment $a) => $this->present($a));
+    }
+
+    /** The booking screen. It shows today's list too, so reception never sees a false "0 appointments". */
     public function create(Request $request): Response
     {
         Gate::authorize('create', Appointment::class);
@@ -79,7 +87,11 @@ class AppointmentController extends Controller
         $id = filter_var($request->query('patient_id'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         $patient = $id ? Patient::query()->whereNull('merged_into_id')->find($id) : null;
 
-        return $this->page($request, SlotGenerator::localDay(now())->format('Y-m-d'), '', [], $patient);
+        $day = SlotGenerator::localDay(now());
+        $user = $request->user();
+        $doctorId = AppointmentPolicy::seesOwnOnly($user) ? $user->id : null;
+
+        return $this->page($request, $day->format('Y-m-d'), $doctorId ? (string) $doctorId : '', $this->dayRows($day, $doctorId)->all(), $patient);
     }
 
     /** GET /appointments/slots?doctor_id&date */

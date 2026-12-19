@@ -46,6 +46,20 @@ npm run dev                         # Vite dev server; in another terminal: php 
 The local `.env.example` points at the compose database (`hms`, user `hms`). The
 credentials in `docker-compose.yml` and `.env.example` are for local development only.
 
+### Try it with synthetic demo data
+
+```bash
+php artisan db:seed                 # 60 demo patients, visits, admissions, invoices; prints one password per demo user, once
+php artisan serve                   # with `npm run dev` running, or after `npm run build`
+```
+
+Log in at the printed address with `reception@example.test`, `doctor@example.test`, `nurse@example.test`,
+`billing@example.test` or `admin@example.test` and the password the seeder printed. The passwords are random on every
+seed run; run `php artisan db:seed --class=DemoUsersSeeder` to get fresh ones.
+
+The doctor, billing and admin roles must set up two-factor login (an authenticator app) on first use. For a quick local
+look only, set `HMS_ENFORCE_TWO_FACTOR=false` in `.env`. Never turn it off on staging or production.
+
 ## Tests
 
 ```bash

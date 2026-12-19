@@ -7,6 +7,9 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Symfony\Component\HttpFoundation\Response;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -23,5 +26,19 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        // Staff see a plain-language page with a way back, not a bare "403 | Unauthorized".
+        // The status code is unchanged. In local debugging a 500 keeps Laravel's error screen.
+        $exceptions->respond(function (Response $response, Throwable $e, Request $request) {
+            $status = $response->getStatusCode();
+            $friendly = in_array($status, [403, 404, 419, 503], true)
+                || ($status === 500 && ! app()->hasDebugModeEnabled());
+
+            if (! $friendly || $request->expectsJson() && ! $request->header('X-Inertia')) {
+                return $response;
+            }
+
+            return Inertia::render('ErrorPage', ['status' => $status])
+                ->toResponse($request)
+                ->setStatusCode($status);
+        });
     })->create();

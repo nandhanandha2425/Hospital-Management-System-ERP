@@ -49,7 +49,7 @@ it('offers multi-role users a role switcher with only their roles', function () 
 it('shares effective permissions with the UI', function () {
     $user = User::factory()->withRoles('lab_technician')->inBranch()->create();
 
-    $this->actingAs($user)->get('/dashboard')->assertInertia(fn (Assert $page) => $page
+    $this->actingAs($user)->get('/dashboards/lab')->assertInertia(fn (Assert $page) => $page
         ->where('auth.roles', ['lab_technician'])
         ->where('auth.permissions', ['patients.view', 'lab.orders.view', 'lab.samples.collect', 'lab.samples.receive', 'lab.results.view', 'lab.results.enter']));
 });
