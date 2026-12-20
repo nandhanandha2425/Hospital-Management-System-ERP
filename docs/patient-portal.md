@@ -100,15 +100,24 @@ Only their own records, and only what has been released:
 | Bills & receipts | issued (or cancelled) invoices, their receipts and the balance to pay | draft invoices |
 | My profile | name, verified mobile, UHID and branch | |
 
-Documents open as print pages, which the phone can print or save as PDF.
+Documents open as print pages, which the phone can print or save as PDF. The lab
+report opens at the phone's own width: on a narrow screen each result is shown as
+labelled lines (Result, Unit, Reference range, Flag) instead of a wide table, so
+nothing is cut off at the side; printing always uses the table. (The prescription,
+bill and receipt pages do not do this yet: on a phone they open zoomed out.)
 
 A lab result reaches the patient in two separate steps (docs/lab-results.md,
 "Release to the patient"): a second lab technician approves it, which shows it to
 doctors only; then the treating doctor presses **Release to patient**, which shows
 it in the portal. Critical results follow the same rule. The release is stored on
-that exact version (who and when) and audited. A correction is a new version: the
-patient stops seeing the old value once the correction is approved, and sees the
-new one after the doctor releases it. Results approved before this step existed
+that exact version (who and when) and audited. A correction is a new version.
+From the moment the lab starts correcting a released result until the doctor
+releases the correction, Records and the report show the test as "Being updated.
+Your doctor will share the new result." with neither value, and the report
+cannot be printed (Print is off; the print view holds only a notice). The new
+value then shows as **Corrected result**, with the date and time the earlier
+result was released; the lab's reason for the correction is never shown. If the
+approver sends the correction back, the earlier result shows again. Results approved before this step existed
 stay hidden until a doctor releases them. The list and the report link use the
 same rule, so a report link opened directly is "not found" until its release.
 

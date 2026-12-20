@@ -38,6 +38,10 @@ const answers = [
         q: 'Why can I not see a report?',
         a: 'Lab reports appear after the lab has checked them and your doctor has reviewed and released them. Prescriptions appear after your doctor signs them. If you need a report sooner, please ask your doctor or Reception.',
     },
+    {
+        q: 'Why does a test say "Being updated"?',
+        a: 'The lab is checking that result again. Until your doctor shares the new result, the earlier value is hidden and the report cannot be printed. The new value then shows as "Corrected result", with the date and time the earlier result was shared.',
+    },
 ];
 </script>
 
