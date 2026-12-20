@@ -21,6 +21,9 @@ export interface LabResultVersion {
     entered_at: string | null;
     approved_by: string | null;
     approved_at: string | null;
+    /** Who released this version to the patient portal, and when (null until released). */
+    released_by: string | null;
+    released_at: string | null;
     returned_by: string | null;
     returned_at: string | null;
     return_reason: string | null;
@@ -44,6 +47,16 @@ export interface ClinicianLabItem extends LabItemBrief {
     correction_pending: boolean;
     viewed: boolean;
     result: LabResultVersion;
+    /** Released to the patient portal (only released results reach the patient). */
+    released: boolean;
+    /** True only for the treating doctor, while this version can still be released. */
+    can_release: boolean;
+    release_url: string | null;
+}
+
+/** A row of the doctor's results inbox (hms/lab/MyResults). */
+export interface InboxRow extends ClinicianLabItem {
+    patient: PatientBrief;
 }
 
 /** Lab staff view: every version, newest first. */

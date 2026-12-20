@@ -6,6 +6,7 @@ use App\Enums\EncounterStatus;
 use App\Enums\VisitType;
 use App\Models\Appointment;
 use App\Models\AuditLog;
+use App\Models\Consultation;
 use App\Models\Department;
 use App\Models\Encounter;
 use App\Models\PatientAccount;
@@ -14,6 +15,7 @@ use App\Services\PatientPortal\PortalRecords;
 use App\Services\Scheduling\AppointmentService;
 use App\Services\Scheduling\SchedulingException;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -141,6 +143,23 @@ it('books online end to end: confirmation, dashboard, Reception list, check-in a
     $this->get("/patient/appointments/{$appointment->id}")->assertInertia(fn (Assert $page) => $page
         ->where('appointment.status_label', 'Checked in')
         ->where('appointment.token', 'T-01'));
+
+    // The doctor sees the patient and signs the visit: it is no longer the patient's next appointment.
+    $encounter = Encounter::acrossBranches()->where('appointment_id', $appointment->id)->sole();
+    Auth::guard('patient')->logout();
+    $this->actingAs($this->doctor)->post("/opd/encounters/{$encounter->id}/consultation/open")->assertRedirect();
+    $consultation = Consultation::acrossBranches()->where('encounter_id', $encounter->id)->sole();
+    $this->actingAs($this->doctor)->post("/consultations/{$consultation->id}/sign", ['diagnosis' => 'Synthetic review'])->assertRedirect();
+    expect($encounter->fresh()->status)->toBe(EncounterStatus::Completed);
+
+    $this->signInAs($this->account);
+    $this->get('/patient')->assertInertia(fn (Assert $page) => $page->where('next_appointment', null));
+    $this->get('/patient/appointments')->assertInertia(fn (Assert $page) => $page
+        ->where('upcoming', [])
+        ->where('past.0.id', (string) $appointment->id)
+        ->where('past.0.status', 'completed')
+        ->where('past.0.status_label', 'Completed')
+        ->where('past.0.token', 'T-01'));
 });
 
 it('reports a slot Reception just took, and reloads the free times', function () {

@@ -36,7 +36,7 @@ const answers = [
     },
     {
         q: 'Why can I not see a report?',
-        a: 'Reports appear only after the lab approves them, and prescriptions after your doctor signs them.',
+        a: 'Lab reports appear after the lab has checked them and your doctor has reviewed and released them. Prescriptions appear after your doctor signs them. If you need a report sooner, please ask your doctor or Reception.',
     },
 ];
 </script>

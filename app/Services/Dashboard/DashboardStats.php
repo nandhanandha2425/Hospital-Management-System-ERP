@@ -10,6 +10,7 @@ use App\Enums\EncounterStatus;
 use App\Enums\FeeStatus;
 use App\Enums\InvoiceStatus;
 use App\Enums\LabItemStatus;
+use App\Enums\LabResultStatus;
 use App\Enums\PatientLinkStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\RefundStatus;
@@ -18,6 +19,7 @@ use App\Models\AuditLog;
 use App\Models\Encounter;
 use App\Models\Invoice;
 use App\Models\LabOrderItem;
+use App\Models\LabResult;
 use App\Models\Patient;
 use App\Models\PatientAccountLink;
 use App\Models\Payment;
@@ -95,6 +97,7 @@ class DashboardStats
                 'waiting_minutes' => max(0, (int) $next->checked_in_at?->diffInMinutes($this->clock->now())),
             ] : null,
             'results_ready' => $this->doctorResultsReady($doctor),
+            'results_to_release' => $this->doctorResultsToRelease($doctor),
         ];
     }
 
@@ -107,6 +110,18 @@ class DashboardStats
             ->where('status', LabItemStatus::Approved->value)
             ->whereNull('doctor_viewed_at')
             ->whereHas('order', fn (Builder $q) => $q->where('ordered_by', $doctor->getKey()))
+            ->count();
+    }
+
+    /** Approved results of this doctor's patients (as in the results inbox) not yet released to the patient portal. */
+    public function doctorResultsToRelease(User $doctor): int
+    {
+        return LabResult::query()
+            ->where('status', LabResultStatus::Approved->value)
+            ->whereNull('released_at')
+            ->whereHas('item.order', fn (Builder $order) => $order->where(fn (Builder $q) => $q
+                ->where('ordered_by', $doctor->getKey())
+                ->orWhereHas('encounter', fn (Builder $e) => $e->where('doctor_id', $doctor->getKey()))))
             ->count();
     }
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { formatDate, formatTime } from '@/components/hms/format';
 import FormField from '@/components/hms/FormField.vue';
+import ReleaseToPatient from '@/components/hms/labResults/ReleaseToPatient.vue';
 import ResultFlag from '@/components/hms/labResults/ResultFlag.vue';
 import type { LabResultVersion, ResultShowProps } from '@/components/hms/labResults/types';
 import StatusPill from '@/components/hms/StatusPill.vue';
@@ -14,8 +15,9 @@ import { AlertOctagon, History, PencilLine } from 'lucide-vue-next';
 import { computed, reactive, ref } from 'vue';
 
 /**
- * One lab item. Doctors see the current APPROVED version only; lab staff see every version
- * with who entered, approved or returned it, and may enter a correction (a new version that needs approval).
+ * One lab item. Doctors see the current APPROVED version only, and the treating doctor can release it
+ * to the patient's online account. Lab staff see every version with who entered, approved, released or
+ * returned it, and may enter a correction (a new version that needs approval and its own release).
  */
 const props = defineProps<ResultShowProps>();
 
@@ -90,6 +92,11 @@ function submitAmend() {
                         Entered by {{ current.entered_by }} on {{ when(current.entered_at) }}. Approved by {{ current.approved_by }} on
                         {{ when(current.approved_at) }}.
                     </p>
+                    <ReleaseToPatient v-if="props.view === 'clinician'" :item="props.item" :patient-name="props.patient.full_name" class="mt-2" />
+                    <p v-else-if="current.released_by" class="text-sm text-muted-foreground">
+                        Released to the patient by {{ current.released_by }} on {{ when(current.released_at) }}.
+                    </p>
+                    <p v-else class="text-sm text-muted-foreground">Not yet released to the patient.</p>
                 </div>
                 <p v-else class="text-sm text-muted-foreground">No approved result yet.</p>
             </CardContent>
@@ -153,6 +160,9 @@ function submitAmend() {
                             </div>
                             <p class="text-muted-foreground">Entered by {{ v.entered_by }} on {{ when(v.entered_at) }}</p>
                             <p v-if="v.approved_by" class="text-muted-foreground">Approved by {{ v.approved_by }} on {{ when(v.approved_at) }}</p>
+                            <p v-if="v.released_by" class="text-muted-foreground">
+                                Released to the patient by {{ v.released_by }} on {{ when(v.released_at) }}
+                            </p>
                             <p v-if="v.returned_by" class="text-muted-foreground">
                                 Returned by {{ v.returned_by }} on {{ when(v.returned_at) }}: {{ v.return_reason }}
                             </p>

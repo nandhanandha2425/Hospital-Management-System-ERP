@@ -56,7 +56,7 @@ function sendBack(reason: string) {
 <template>
     <HmsPage
         title="Result approval"
-        description="Check each result before it is released to the doctor. You cannot approve a result you entered."
+        description="Check each result before doctors can see it. You cannot approve a result you entered. Patients see a result only after their doctor releases it."
         :breadcrumbs="props.breadcrumbs"
         :notice="notice"
     >
@@ -109,7 +109,7 @@ function sendBack(reason: string) {
                             <dd>{{ row.result.amend_reason }}</dd>
                         </template>
                         <template v-if="row.previous">
-                            <dt class="text-muted-foreground">Currently released</dt>
+                            <dt class="text-muted-foreground">Current approved result</dt>
                             <dd>
                                 v{{ row.previous.version }}: <span class="font-mono">{{ row.previous.value }}</span> {{ row.previous.unit }} (approved
                                 by {{ row.previous.approved_by }})
@@ -119,7 +119,7 @@ function sendBack(reason: string) {
 
                     <div v-if="row.can_approve" class="flex flex-wrap gap-2">
                         <Button type="button" :class="touchButton" :disabled="busyId === row.result.id" @click="approve(row)"
-                            >Approve and release</Button
+                            >Approve for doctors</Button
                         >
                         <Button type="button" variant="outline" :class="touchButton" :disabled="busyId === row.result.id" @click="returning = row">
                             Return for correction

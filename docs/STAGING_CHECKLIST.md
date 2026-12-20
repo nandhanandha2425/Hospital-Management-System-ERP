@@ -126,6 +126,7 @@ Use a private window. Write the result next to each line.
 11c. [ ] Tap **Book an appointment**, pick a doctor and the first time, confirm. Reception's OPD desk (on the day) or Appointments list shows it with an **Online** tag; checking in issues a token that the patient's dashboard then shows.
 11d. [ ] Sign up again with another number and the name and date of birth of an existing synthetic patient. The patient sees "We are confirming your details", and Reception's **Online sign-ups** lists it. Link it; the patient now sees that record.
 11e. [ ] Sign out, then press Back: the sign-in page shows, not the previous pages. `/dev/sms` returns 404.
+11f. [ ] Lab release: for a portal patient's test, the technician enters a result and a senior technician approves it. The patient's **Reports & prescriptions** still shows no report, and the report link opens "not found". The treating doctor opens **Lab results**, presses **Release to patient** and confirms; the patient now sees and opens the report. Another patient's account opening the same link gets "not found".
 12. [ ] `php artisan restore:verify --expect-data` passes (records present and linked, audit chain intact).
 13. [ ] `storage/logs/` has no new errors and no patient names.
 

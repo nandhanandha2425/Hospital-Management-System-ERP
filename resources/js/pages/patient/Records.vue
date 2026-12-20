@@ -16,7 +16,8 @@ defineProps<{
     <PatientLayout title="Reports and prescriptions">
         <h1 class="text-2xl font-semibold">Reports & prescriptions</h1>
         <p class="mt-2 text-base text-muted-foreground">
-            Only documents your doctor has signed or the lab has approved appear here. They open in a new tab, where you can print or save them.
+            Only prescriptions your doctor has signed and lab results your doctor has reviewed and released appear here. They open in a new tab, where
+            you can print or save them.
         </p>
 
         <LinkNotices :links="links" class="mt-4" />
@@ -75,7 +76,7 @@ defineProps<{
                 </li>
             </ul>
             <EmptyState v-else :icon="FlaskConical" title="No lab reports yet" class="mt-3">
-                When the lab approves your results, the report shows here.
+                Your lab results show here after your doctor has reviewed them.
             </EmptyState>
         </section>
     </PatientLayout>

@@ -18,10 +18,10 @@
 <td>{{ $row['ref_range'] }}</td>
 <td class="flag">{{ match ($row['flag']) { 'low' => 'Low', 'high' => 'High', 'critical_low' => 'Critically low', 'critical_high' => 'Critically high', 'abnormal' => 'Abnormal', default => '' } }}</td>
 </tr>
-<tr><td colspan="5" class="muted">Approved by {{ $row['approved_by'] }} on {{ $row['approved_at'] }}</td></tr>
+<tr><td colspan="5" class="muted">Checked by the lab: {{ $row['approved_by'] }}, {{ $row['approved_at'] }}. Released to you by {{ $row['released_by'] }}, {{ $row['released_at'] }}.</td></tr>
 @endforeach
 </tbody>
 </table>
-@if ($pending > 0)<p>{{ $pending }} more {{ $pending === 1 ? 'test is' : 'tests are' }} not ready yet. They will appear here once the lab approves them.</p>@endif
+@if ($pending > 0)<p>{{ $pending }} more {{ $pending === 1 ? 'test is' : 'tests are' }} not ready yet. They will appear here after your doctor has reviewed them.</p>@endif
 <p class="muted">Please discuss these results with your doctor.@unless (app()->isProduction()) Synthetic demonstration data.@endunless</p>
 </body></html>

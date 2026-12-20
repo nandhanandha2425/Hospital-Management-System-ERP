@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Enums\LabFlag;
 use App\Enums\LabResultStatus;
+use App\Models\LabOrder;
 use App\Models\LabOrderItem;
 use App\Models\LabResult;
 use Database\Factories\Concerns\BuildsClinicalFixtures;
@@ -40,6 +41,17 @@ class LabResultFactory extends Factory
             'status' => LabResultStatus::Approved,
             'approved_by' => fn (array $a) => self::staffId($a['branch_id'], 'lab_technician'),
             'approved_at' => now(),
+        ]);
+    }
+
+    /** Approved, then released to the patient portal by the doctor who ordered the test. */
+    public function released(): static
+    {
+        return $this->approved()->state(fn () => [
+            'released_by' => fn (array $a) => (int) LabOrder::acrossBranches()
+                ->whereKey(LabOrderItem::acrossBranches()->whereKey($a['lab_order_item_id'])->value('lab_order_id'))
+                ->value('ordered_by'),
+            'released_at' => now(),
         ]);
     }
 }

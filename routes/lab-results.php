@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Lab\ResultApprovalController;
 use App\Http\Controllers\Lab\ResultEntryController;
+use App\Http\Controllers\Lab\ResultReleaseController;
 use App\Http\Controllers\Lab\ResultViewController;
 use Illuminate\Support\Facades\Route;
 
@@ -25,6 +26,12 @@ Route::middleware(['auth', 'verified'])->prefix('lab-results')->name('lab.result
         ->whereNumber('result')->middleware(['can:lab.results.approve', 'throttle:120,1'])->name('approve');
     Route::post('{result}/return', [ResultApprovalController::class, 'return'])
         ->whereNumber('result')->middleware(['can:lab.results.approve', 'throttle:60,1'])->name('return');
+
+    // Release to the patient portal: the treating doctor only, after approval.
+    Route::get('mine', [ResultReleaseController::class, 'index'])
+        ->middleware(['can:lab.results.release', 'audit.access:lab.results.inbox.viewed'])->name('mine');
+    Route::post('{result}/release', [ResultReleaseController::class, 'release'])
+        ->whereNumber('result')->middleware(['can:lab.results.release', 'throttle:60,1'])->name('release');
 
     // Read side: doctors (approved only) and lab staff (all versions).
     Route::get('encounters/{encounter}', [ResultViewController::class, 'forEncounter'])

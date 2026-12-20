@@ -2,6 +2,7 @@
 
 use App\Enums\ConsultationStatus;
 use App\Enums\InvoiceStatus;
+use App\Enums\LabFlag;
 use App\Enums\LabItemStatus;
 use App\Enums\LabResultStatus;
 use App\Enums\PrescriptionStatus;
@@ -49,13 +50,20 @@ function binaRecords(int $patientId): array
     $lab = ['branch_id' => $branch, 'consultation_id' => $consultation->id, 'encounter_id' => $encounter->id, 'patient_id' => $patientId, 'ordered_by' => test()->doctor->id];
     $order = LabOrder::factory()->create([...$lab, 'clinical_note' => 'INTERNAL-LAB-NOTE']);
     $ready = LabOrderItem::factory()->status(LabItemStatus::Approved)->create(['branch_id' => $branch, 'lab_order_id' => $order->id, 'accession_no' => 'ACC-1']);
-    LabResult::factory()->approved()->create(['branch_id' => $branch, 'lab_order_item_id' => $ready->id, 'value' => '13.9', 'comment' => 'INTERNAL-RESULT-COMMENT']);
+    LabResult::factory()->released()->create(['branch_id' => $branch, 'lab_order_item_id' => $ready->id, 'value' => '13.9', 'comment' => 'INTERNAL-RESULT-COMMENT']);
     $waiting = LabOrderItem::factory()->status(LabItemStatus::Entered)->create(['branch_id' => $branch, 'lab_order_id' => $order->id, 'accession_no' => 'ACC-2']);
     LabResult::factory()->create(['branch_id' => $branch, 'lab_order_item_id' => $waiting->id, 'value' => 'UNAPPROVED-VALUE', 'status' => LabResultStatus::Entered]);
+    // Approved by the lab (critical, even) but not released by the doctor: still hidden.
+    $unreleased = LabOrderItem::factory()->status(LabItemStatus::Approved)->create(['branch_id' => $branch, 'lab_order_id' => $order->id, 'accession_no' => 'ACC-4']);
+    LabResult::factory()->approved()->create(['branch_id' => $branch, 'lab_order_item_id' => $unreleased->id, 'value' => 'UNRELEASED-VALUE', 'flag' => LabFlag::CriticalLow]);
 
     $draftOnlyOrder = LabOrder::factory()->create($lab);
     $draftItem = LabOrderItem::factory()->status(LabItemStatus::Entered)->create(['branch_id' => $branch, 'lab_order_id' => $draftOnlyOrder->id, 'accession_no' => 'ACC-3']);
     LabResult::factory()->create(['branch_id' => $branch, 'lab_order_item_id' => $draftItem->id, 'status' => LabResultStatus::Entered]);
+
+    $approvedOnlyOrder = LabOrder::factory()->create($lab);
+    $approvedOnlyItem = LabOrderItem::factory()->status(LabItemStatus::Approved)->create(['branch_id' => $branch, 'lab_order_id' => $approvedOnlyOrder->id, 'accession_no' => 'ACC-5']);
+    LabResult::factory()->approved()->create(['branch_id' => $branch, 'lab_order_item_id' => $approvedOnlyItem->id, 'value' => 'UNRELEASED-VALUE', 'flag' => LabFlag::CriticalHigh]);
 
     $issued = Invoice::factory()->create([
         'branch_id' => $branch, 'patient_id' => $patientId, 'encounter_id' => $encounter->id, 'invoice_no' => 'INV/2026/000777',
@@ -67,7 +75,7 @@ function binaRecords(int $patientId): array
 
     return [
         'signed' => $signed->id, 'unsigned' => $unsigned->id, 'cancelled' => $cancelled->id,
-        'order' => $order->id, 'draft_order' => $draftOnlyOrder->id,
+        'order' => $order->id, 'draft_order' => $draftOnlyOrder->id, 'approved_only_order' => $approvedOnlyOrder->id,
         'invoice' => $issued->id, 'payment' => $payment->id, 'draft_invoice' => $draft->id,
     ];
 }
@@ -95,7 +103,7 @@ it('shows a patient their own released records only', function () {
         ->where('prescriptions.0.id', (string) $ids['signed'])
         ->has('lab_reports', 1)
         ->where('lab_reports.0.id', (string) $ids['order'])
-        ->where('lab_reports.0.pending', 1));
+        ->where('lab_reports.0.pending', 2));
     $this->get('/patient/bills')->assertInertia(fn (Assert $page) => $page
         ->has('invoices', 1)
         ->where('invoices.0.invoice_no', 'INV/2026/000777')
@@ -106,7 +114,7 @@ it('shows a patient their own released records only', function () {
 
     $this->get("/patient/records/prescriptions/{$ids['signed']}")->assertOk()->assertSee('Synthetic Paracetamol')->assertSee('Bina Shah');
     $this->get("/patient/records/lab-reports/{$ids['order']}")->assertOk()->assertSee('13.9')
-        ->assertDontSee('UNAPPROVED-VALUE')->assertDontSee('INTERNAL-RESULT-COMMENT')->assertDontSee('INTERNAL-LAB-NOTE');
+        ->assertDontSee('UNAPPROVED-VALUE')->assertDontSee('UNRELEASED-VALUE')->assertDontSee('INTERNAL-RESULT-COMMENT')->assertDontSee('INTERNAL-LAB-NOTE');
     $this->get("/patient/bills/invoices/{$ids['invoice']}")->assertOk()->assertSee('INV/2026/000777');
     $this->get("/patient/bills/receipts/{$ids['payment']}")->assertOk()->assertSee('RCT-000777');
 
@@ -114,6 +122,7 @@ it('shows a patient their own released records only', function () {
     $this->get("/patient/records/prescriptions/{$ids['unsigned']}")->assertNotFound();
     $this->get("/patient/records/prescriptions/{$ids['cancelled']}")->assertNotFound();
     $this->get("/patient/records/lab-reports/{$ids['draft_order']}")->assertNotFound();
+    $this->get("/patient/records/lab-reports/{$ids['approved_only_order']}")->assertNotFound();
     $this->get("/patient/bills/invoices/{$ids['draft_invoice']}")->assertNotFound();
 
     expect(AuditLog::query()->where('action', 'patient_portal.document_opened')->count())->toBe(4)
@@ -128,7 +137,8 @@ it('never shows consultation notes, diagnoses or internal comments on any patien
             ->assertDontSee('INTERNAL-NOTE-SYNTHETIC')
             ->assertDontSee('INTERNAL-DIAGNOSIS-SYNTHETIC')
             ->assertDontSee('INTERNAL-RESULT-COMMENT')
-            ->assertDontSee('UNAPPROVED-VALUE');
+            ->assertDontSee('UNAPPROVED-VALUE')
+            ->assertDontSee('UNRELEASED-VALUE');
     }
 });
 

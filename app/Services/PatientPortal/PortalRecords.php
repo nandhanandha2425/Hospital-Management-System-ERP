@@ -3,6 +3,7 @@
 namespace App\Services\PatientPortal;
 
 use App\Enums\AppointmentStatus;
+use App\Enums\EncounterStatus;
 use App\Enums\InvoiceStatus;
 use App\Enums\LabResultStatus;
 use App\Enums\PrescriptionStatus;
@@ -38,11 +39,14 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  *
  * Released documents only:
  * - prescriptions: signed by the doctor and not cancelled;
- * - lab results: approved by the lab (the current approved version);
+ * - lab results: the current approved version, and only once the treating
+ *   doctor has released it to the patient (critical results too). Approval
+ *   alone shows a result to doctors, never here;
  * - bills: issued invoices (cancelled ones stay visible, marked), never drafts;
  *   receipts for payments on those invoices.
  * Never: consultation notes, diagnoses, lab order notes, result comments,
- * draft or returned results, unsigned or cancelled prescriptions, draft invoices.
+ * draft, returned, superseded or unreleased results, unsigned or cancelled
+ * prescriptions, draft invoices.
  */
 final class PortalRecords
 {
@@ -73,9 +77,10 @@ final class PortalRecords
             ->limit(200)
             ->get();
 
-        $present = $this->presenter($rows);
-        $upcoming = $rows->filter(fn (Appointment $a) => $this->isUpcoming($a, $todayUtc));
-        $past = $rows->reject(fn (Appointment $a) => $this->isUpcoming($a, $todayUtc))->sortByDesc('slot_start');
+        $visits = $this->visits($rows);
+        $present = $this->presenter($rows, $visits);
+        $upcoming = $rows->filter(fn (Appointment $a) => $this->isUpcoming($a, $todayUtc, $visits->get($a->id)));
+        $past = $rows->reject(fn (Appointment $a) => $this->isUpcoming($a, $todayUtc, $visits->get($a->id)))->sortByDesc('slot_start');
 
         return [
             'upcoming' => $upcoming->map($present)->values()->all(),
@@ -94,8 +99,9 @@ final class PortalRecords
     {
         $appointment = Appointment::acrossBranches()->whereIn('patient_id', $this->owned($account))->find($id)
             ?? throw new NotFoundHttpException;
+        $rows = new Collection([$appointment]);
 
-        return ($this->presenter(new Collection([$appointment])))($appointment);
+        return ($this->presenter($rows, $this->visits($rows)))($appointment);
     }
 
     public static function reference(int $appointmentId): string
@@ -138,7 +144,7 @@ final class PortalRecords
         return $prescription;
     }
 
-    /** @return list<array<string, mixed>> lab orders that have at least one approved result */
+    /** @return list<array<string, mixed>> lab orders that have at least one result released to the patient */
     public function labReports(PatientAccount $account): array
     {
         $tz = SlotGenerator::timezone();
@@ -149,18 +155,17 @@ final class PortalRecords
 
         $orders = LabOrder::acrossBranches()->whereIn('patient_id', $ids)->orderByDesc('created_at')->limit(100)->get(['id', 'patient_id', 'created_at']);
         $items = LabOrderItem::acrossBranches()->whereIn('lab_order_id', $orders->pluck('id'))->get(['id', 'lab_order_id', 'test_name', 'status', 'cancelled_at']);
-        $approved = LabResult::acrossBranches()->whereIn('lab_order_item_id', $items->pluck('id'))
-            ->where('status', LabResultStatus::Approved->value)->get(['id', 'lab_order_item_id', 'approved_at'])->keyBy('lab_order_item_id');
+        $released = $this->releasedResults($items->pluck('id')->all())->get(['id', 'lab_order_item_id', 'released_at'])->keyBy('lab_order_item_id');
 
         $rows = [];
         foreach ($orders as $order) {
             $orderItems = $items->where('lab_order_id', $order->id)->whereNull('cancelled_at');
-            $ready = $orderItems->filter(fn (LabOrderItem $i) => $approved->has($i->id));
+            $ready = $orderItems->filter(fn (LabOrderItem $i) => $released->has($i->id));
             if ($ready->isEmpty()) {
                 continue;
             }
 
-            $latest = $ready->map(fn (LabOrderItem $i) => $approved[$i->id]->approved_at)->filter()->max();
+            $latest = $ready->map(fn (LabOrderItem $i) => $released[$i->id]->released_at)->filter()->max();
             $rows[] = [
                 'id' => (string) $order->id,
                 'date' => $order->created_at?->setTimezone($tz)->format('d M Y'),
@@ -174,7 +179,8 @@ final class PortalRecords
     }
 
     /**
-     * Data for the printable lab report: approved results only, no comments or order notes.
+     * Data for the printable lab report: released results only, no comments or
+     * order notes. An order with nothing released yet is "not found".
      *
      * @return array<string, mixed>
      */
@@ -183,14 +189,14 @@ final class PortalRecords
         $tz = SlotGenerator::timezone();
         $order = LabOrder::acrossBranches()->whereIn('patient_id', $this->owned($account))->find($orderId) ?? throw new NotFoundHttpException;
         $items = LabOrderItem::acrossBranches()->where('lab_order_id', $order->id)->whereNull('cancelled_at')->orderBy('id')->get();
-        $results = LabResult::acrossBranches()->whereIn('lab_order_item_id', $items->pluck('id'))
-            ->where('status', LabResultStatus::Approved->value)->get()->keyBy('lab_order_item_id');
+        $results = $this->releasedResults($items->pluck('id')->all())->get()->keyBy('lab_order_item_id');
 
         if ($results->isEmpty()) {
             throw new NotFoundHttpException;
         }
 
-        $approvers = User::query()->whereIn('id', $results->pluck('approved_by')->filter()->unique())->pluck('name', 'id');
+        $staff = $results->pluck('approved_by')->merge($results->pluck('released_by'))->filter()->unique();
+        $names = User::query()->whereIn('id', $staff)->pluck('name', 'id');
         $patient = Patient::acrossBranches()->findOrFail($order->patient_id);
         $branch = Branch::query()->find($order->branch_id);
 
@@ -204,7 +210,7 @@ final class PortalRecords
                 'age_sex' => trim(PatientAge::label($patient->dob, $patient->age_years_approx).' · '.ucfirst($patient->gender->value), ' ·'),
             ],
             'ordered_on' => $order->created_at?->setTimezone($tz)->format('d M Y'),
-            'rows' => $items->filter(fn (LabOrderItem $i) => $results->has($i->id))->map(function (LabOrderItem $i) use ($results, $approvers, $tz) {
+            'rows' => $items->filter(fn (LabOrderItem $i) => $results->has($i->id))->map(function (LabOrderItem $i) use ($results, $names, $tz) {
                 /** @var LabResult $r */
                 $r = $results[$i->id];
 
@@ -215,8 +221,10 @@ final class PortalRecords
                     'unit' => $r->unit,
                     'ref_range' => $r->ref_range,
                     'flag' => $r->flag?->value,
-                    'approved_by' => (string) ($approvers[$r->approved_by] ?? ''),
+                    'approved_by' => (string) ($names[$r->approved_by] ?? ''),
                     'approved_at' => $r->approved_at?->setTimezone($tz)->format('d M Y, g:i A'),
+                    'released_by' => (string) ($names[$r->released_by] ?? ''),
+                    'released_at' => $r->released_at?->setTimezone($tz)->format('d M Y, g:i A'),
                 ];
             })->values()->all(),
             'pending' => $items->count() - $results->count(),
@@ -340,6 +348,23 @@ final class PortalRecords
     // ---- Internals -------------------------------------------------------------------
 
     /**
+     * The versions a patient may read: the current approved version of each
+     * item, once the treating doctor has released it. Critical results follow
+     * the same rule; superseded versions never show, even if released before.
+     *
+     * @param  list<int>  $itemIds
+     * @return Builder<LabResult>
+     */
+    private function releasedResults(array $itemIds): Builder
+    {
+        return LabResult::acrossBranches()
+            ->whereIn('lab_order_item_id', $itemIds)
+            ->where('status', LabResultStatus::Approved->value)
+            ->whereNotNull('released_by')
+            ->whereNotNull('released_at');
+    }
+
+    /**
      * @param  list<int>  $patientIds
      * @return Builder<Prescription>
      */
@@ -363,28 +388,58 @@ final class PortalRecords
             ->whereNotNull('issued_at');
     }
 
-    private function isUpcoming(Appointment $a, CarbonImmutable $todayUtc): bool
+    private function isUpcoming(Appointment $a, CarbonImmutable $todayUtc, ?Encounter $visit): bool
     {
-        return in_array($a->status, [AppointmentStatus::Booked, AppointmentStatus::CheckedIn], true) && $a->slot_start >= $todayUtc;
+        return in_array($a->status, [AppointmentStatus::Booked, AppointmentStatus::CheckedIn], true)
+            && $this->visitStatus($visit) === null
+            && $a->slot_start >= $todayUtc;
+    }
+
+    /**
+     * The OPD visits (encounters) of a batch of appointments, keyed by appointment id.
+     *
+     * @param  Collection<int, Appointment>  $rows
+     * @return \Illuminate\Support\Collection<int, Encounter>
+     */
+    private function visits(Collection $rows): \Illuminate\Support\Collection
+    {
+        return Encounter::acrossBranches()->whereIn('appointment_id', $rows->pluck('id'))
+            ->get(['id', 'appointment_id', 'token_no', 'status'])
+            ->keyBy('appointment_id')
+            ->toBase();
+    }
+
+    /**
+     * A finished or cancelled visit overrides a "checked in" appointment, which the
+     * desk does not move on when the doctor completes the visit.
+     */
+    private function visitStatus(?Encounter $visit): ?AppointmentStatus
+    {
+        return match ($visit?->status) {
+            EncounterStatus::Completed => AppointmentStatus::Completed,
+            EncounterStatus::Cancelled => AppointmentStatus::Cancelled,
+            default => null,
+        };
     }
 
     /**
      * A presenter for a batch of appointments (doctors, specialties, branches and tokens loaded once).
      *
      * @param  Collection<int, Appointment>  $rows
+     * @param  \Illuminate\Support\Collection<int, Encounter>  $visits
      * @return \Closure(Appointment): array<string, mixed>
      */
-    private function presenter(Collection $rows): \Closure
+    private function presenter(Collection $rows, \Illuminate\Support\Collection $visits): \Closure
     {
         $tz = SlotGenerator::timezone();
         $doctors = User::query()->with('department:id,name')->whereIn('id', $rows->pluck('doctor_id')->unique())->get(['id', 'name', 'department_id'])->keyBy('id');
         $branches = Branch::query()->whereIn('id', $rows->pluck('branch_id')->unique())->get(['id', 'name'])->keyBy('id');
-        $tokens = Encounter::acrossBranches()->whereIn('appointment_id', $rows->pluck('id'))->get(['id', 'appointment_id', 'token_no'])->keyBy('appointment_id');
 
-        return function (Appointment $a) use ($tz, $doctors, $branches, $tokens): array {
+        return function (Appointment $a) use ($tz, $doctors, $branches, $visits): array {
             $doctor = $doctors->get($a->doctor_id);
             $start = $a->slot_start->setTimezone($tz);
-            $token = $tokens->get($a->id);
+            $token = $visits->get($a->id);
+            $status = $a->status === AppointmentStatus::CheckedIn ? ($this->visitStatus($token) ?? $a->status) : $a->status;
 
             return [
                 'id' => (string) $a->id,
@@ -395,8 +450,8 @@ final class PortalRecords
                 'start' => $start->toIso8601String(),
                 'date_label' => $start->format('l, j F Y'),
                 'time_label' => $start->format('g:i A'),
-                'status' => $a->status->value,
-                'status_label' => match ($a->status) {
+                'status' => $status->value,
+                'status_label' => match ($status) {
                     AppointmentStatus::Booked => 'Booked',
                     AppointmentStatus::CheckedIn => 'Checked in',
                     AppointmentStatus::Completed => 'Completed',

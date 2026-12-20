@@ -96,13 +96,21 @@ Only their own records, and only what has been released:
 | Section | Shown | Never shown |
 | --- | --- | --- |
 | My appointments | upcoming and past bookings for the linked record | other patients' bookings |
-| Reports & prescriptions | prescriptions that are signed and active, and lab results that are approved | unsigned or cancelled prescriptions, unapproved results, lab comments, clinical notes, consultation notes, diagnoses |
+| Reports & prescriptions | prescriptions that are signed and active, and lab results the lab approved **and the treating doctor released** | unsigned or cancelled prescriptions, results not yet approved or not yet released (critical ones too), superseded results, lab comments, clinical notes, consultation notes, diagnoses |
 | Bills & receipts | issued (or cancelled) invoices, their receipts and the balance to pay | draft invoices |
 | My profile | name, verified mobile, UHID and branch | |
 
-Documents open as print pages, which the phone can print or save as PDF. Approved
-lab results are released at once, including critical values: there is no separate
-doctor-release step yet.
+Documents open as print pages, which the phone can print or save as PDF.
+
+A lab result reaches the patient in two separate steps (docs/lab-results.md,
+"Release to the patient"): a second lab technician approves it, which shows it to
+doctors only; then the treating doctor presses **Release to patient**, which shows
+it in the portal. Critical results follow the same rule. The release is stored on
+that exact version (who and when) and audited. A correction is a new version: the
+patient stops seeing the old value once the correction is approved, and sees the
+new one after the doctor releases it. Results approved before this step existed
+stay hidden until a doctor releases them. The list and the report link use the
+same rule, so a report link opened directly is "not found" until its release.
 
 ## Security and privacy
 
@@ -144,6 +152,7 @@ Patient actions have no staff `user_id`. They carry `patient_account_id` in meta
 | `patient_portal.signup_viewed` | Reception | `candidate_count` |
 | `patient_portal.link_approved` | Reception | `outcome` (linked_existing or new_record_by_reception), `patient_id`; the reason for a new record |
 | `patient_portal.link_rejected` | Reception | reason |
+| `lab.result.released` | treating doctor | `lab_order_item_id`, `lab_order_id`, `version`, `approved_by`, `released_by` (docs/lab-results.md) |
 
 ## Settings
 

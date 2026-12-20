@@ -23,7 +23,7 @@ Cost: no `HasRoles` API or wildcard permissions. If a later phase needs per-user
 | Vitals | `vitals.view` `vitals.create` `vitals.edit` |
 | Consultations | `consultations.view` `consultations.create` `consultations.edit` `consultations.sign` |
 | Prescriptions | `prescriptions.view` `prescriptions.create` `prescriptions.edit` `prescriptions.cancel` `prescriptions.dispense` |
-| Lab | `lab.orders.view` `lab.orders.create` `lab.orders.cancel` `lab.samples.collect` `lab.samples.receive` `lab.results.view` `lab.results.enter` `lab.results.approve` |
+| Lab | `lab.orders.view` `lab.orders.create` `lab.orders.cancel` `lab.samples.collect` `lab.samples.receive` `lab.results.view` `lab.results.enter` `lab.results.approve` `lab.results.release` |
 | Pharmacy | `pharmacy.stock.view` `pharmacy.stock.manage` `pharmacy.stock.adjust` |
 | Billing | `billing.invoices.view` `billing.invoices.create` `billing.invoices.edit` `billing.payments.create` `billing.refunds.request` `billing.refunds.approve` `billing.prices.manage` `reports.payments.view` |
 | IPD | `ipd.view` `ipd.admit` `ipd.beds.manage` `ipd.transfer` `ipd.discharge` |
@@ -38,7 +38,7 @@ In-patient (Phase 4): the receptionist and the doctor admit (`ipd.admit`), the n
 | Role | Permissions |
 | --- | --- |
 | `receptionist` | patients view/create/edit, `patients.portal.verify` (confirm online sign-ups), all appointments, `queue.view`, `queue.manage`, vitals view/create/edit, `ipd.view`, `ipd.admit` |
-| `doctor` | `patients.view`, `appointments.view`, `queue.view`, `vitals.view`, consultations view/create/edit/sign, prescriptions view/create/edit/cancel, lab orders view/create/cancel, `lab.results.view`, `ipd.view`, `ipd.admit`, `ipd.discharge` |
+| `doctor` | `patients.view`, `appointments.view`, `queue.view`, `vitals.view`, consultations view/create/edit/sign, prescriptions view/create/edit/cancel, lab orders view/create/cancel, `lab.results.view`, `lab.results.release` (only for their own patients' results: the service checks the treating doctor), `ipd.view`, `ipd.admit`, `ipd.discharge` |
 | `nurse` | `patients.view`, `appointments.view`, `queue.view`, all vitals, `consultations.view`, `lab.orders.view`, `lab.samples.collect`, `ipd.view`, `ipd.beds.manage`, `ipd.transfer` |
 | `lab_technician` | `patients.view` (the patients module must show lab staff a limited view), `lab.orders.view`, `lab.samples.collect`, `lab.samples.receive`, `lab.results.view`, `lab.results.enter` |
 | `pharmacist` | `patients.view`, `prescriptions.view`, `prescriptions.dispense`, `pharmacy.stock.view`, `pharmacy.stock.manage` |

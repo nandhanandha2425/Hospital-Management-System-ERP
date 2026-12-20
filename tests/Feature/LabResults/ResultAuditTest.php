@@ -24,7 +24,8 @@ afterEach(function () {
 
 /**
  * Full lifecycle over HTTP with distinctive values:
- * enter v1 -> return -> re-enter v2 -> approve -> amend v3 -> approve -> doctor opens.
+ * enter v1 -> return -> re-enter v2 -> approve -> amend v3 -> approve -> doctor opens
+ * -> doctor releases v3 to the patient.
  */
 function runLifecycle(): LabResult
 {
@@ -39,6 +40,7 @@ function runLifecycle(): LabResult
     test()->actingAs($w['tech'])->post(route('lab.results.amend', $item), ['value' => '6.0123', 'amend_reason' => 'Wrong sample tube used'])->assertRedirect();
     test()->actingAs($w['senior2'])->post(route('lab.results.approve', $value(3)))->assertRedirect();
     test()->actingAs($w['doctor'])->get(route('lab.results.show', $item))->assertOk();
+    test()->actingAs($w['doctor'])->post(route('lab.results.release', $value(3)))->assertRedirect();
 
     return $value(3);
 }
@@ -56,6 +58,7 @@ it('writes every lab result audit row with ids-only metadata', function () {
         'lab.result.amended',
         'lab.result.approved',
         'lab.result.viewed',
+        'lab.result.released',
     ]);
 
     $entered = $rows[0];
@@ -84,6 +87,17 @@ it('writes every lab result audit row with ids-only metadata', function () {
     $viewed = $rows[6];
     expect($viewed->user_id)->toBe($this->w['doctor']->id)
         ->and($viewed->metadata)->toMatchArray(['version' => 3, 'ordering_doctor' => true]);
+
+    $released = $rows[7];
+    expect($released->user_id)->toBe($this->w['doctor']->id)
+        ->and($released->entity_id)->toBe((string) $v3->id)
+        ->and($released->metadata)->toEqual([
+            'lab_order_item_id' => $item->id,
+            'lab_order_id' => $item->lab_order_id,
+            'version' => 3,
+            'approved_by' => $this->w['senior2']->id,
+            'released_by' => $this->w['doctor']->id,
+        ]);
 });
 
 it('keeps result values and patient details out of the audit trail and the log', function () {

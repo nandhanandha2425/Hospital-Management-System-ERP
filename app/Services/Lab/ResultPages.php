@@ -11,11 +11,13 @@ use App\Models\LabTest;
 use App\Models\User;
 use App\Services\Consultations\ClinicalPresenter;
 use App\Services\Rbac\Approvals;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
- * Props for the lab results pages: hms/lab/ResultEntry, hms/lab/ApprovalQueue
- * and hms/lab/ResultShow. Branch scoping comes from the models' global scope.
+ * Props for the lab results pages: hms/lab/ResultEntry, hms/lab/ApprovalQueue,
+ * hms/lab/ResultShow and the doctor's hms/lab/MyResults. Branch scoping comes
+ * from the models' global scope.
  */
 class ResultPages
 {
@@ -83,7 +85,7 @@ class ResultPages
                 'result' => $this->presenter->version($result),
                 'entered_by_me' => $own,
                 'can_approve' => ! $own && Approvals::canApproveLabResult($viewer, (int) $result->entered_by),
-                'previous' => $current ? $this->presenter->version($current->loadMissing(['enterer', 'approver'])) : null,
+                'previous' => $current ? $this->presenter->version($current->loadMissing(['enterer', 'approver', 'releaser'])) : null,
                 'approve_url' => route('lab.results.approve', $result, false),
                 'return_url' => route('lab.results.return', $result, false),
             ];
@@ -105,7 +107,7 @@ class ResultPages
      */
     public function show(LabOrderItem $item, User $viewer): ?array
     {
-        $item->load(['order.patient', 'order.orderer', 'test', 'results.enterer', 'results.approver', 'results.returner']);
+        $item->load(['order.patient', 'order.orderer', 'order.encounter:id,doctor_id', 'test', 'results.enterer', 'results.approver', 'results.releaser', 'results.returner']);
         $laboratory = ResultService::seesAllVersions($viewer);
         $approved = $this->results->currentApproved($item);
 
@@ -119,7 +121,7 @@ class ResultPages
         ];
 
         if (! $laboratory) {
-            return [...$base, 'item' => $this->presenter->clinicianItem($item, $approved)];
+            return [...$base, 'item' => $this->presenter->clinicianItem($item, $approved, $viewer)];
         }
 
         $canAmend = $item->status === LabItemStatus::Approved
@@ -131,6 +133,47 @@ class ResultPages
             'item' => $this->presenter->laboratoryItem($item),
             'test' => $this->testBrief($item->test),
             'amend_url' => $canAmend ? route('lab.results.amend', $item, false) : null,
+        ];
+    }
+
+    /**
+     * The treating doctor's results inbox: approved results of their patients
+     * that are not yet released to the patient (critical first, then newest),
+     * and what they released in the last 30 days.
+     *
+     * @return array<string, mixed>
+     */
+    public function doctorInbox(User $doctor): array
+    {
+        $id = (int) $doctor->getKey();
+        $mine = fn (Builder $order) => $order->where(fn (Builder $q) => $q
+            ->where('ordered_by', $id)
+            ->orWhereHas('encounter', fn (Builder $e) => $e->where('doctor_id', $id)));
+
+        $query = fn () => LabResult::query()
+            ->where('status', LabResultStatus::Approved->value)
+            ->whereHas('item.order', $mine)
+            ->with(['item.order.patient', 'item.order.orderer', 'item.order.encounter:id,doctor_id', 'item.results', 'enterer', 'approver', 'releaser']);
+
+        $row = fn (LabResult $r) => [
+            ...$this->presenter->clinicianItem($r->item, $r, $doctor),
+            'patient' => ClinicalPresenter::patientBrief($r->item->order->patient),
+        ];
+
+        $waiting = $query()->whereNull('released_at')->orderByDesc('approved_at')->orderByDesc('id')->limit(self::LIMIT)->get()
+            ->map($row)
+            ->sortBy(fn (array $r) => $r['result']['critical'] ? 0 : 1)
+            ->values();
+
+        $released = $query()->whereNotNull('released_at')->where('released_at', '>=', now()->subDays(30))
+            ->orderByDesc('released_at')->orderByDesc('id')->limit(50)->get()
+            ->map($row)
+            ->values();
+
+        return [
+            'to_release' => $waiting->all(),
+            'released' => $released->all(),
+            'generated_at' => ClinicalPresenter::iso(now()),
         ];
     }
 

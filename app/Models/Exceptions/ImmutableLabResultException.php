@@ -7,8 +7,9 @@ use LogicException;
 /**
  * Thrown when code tries to change a lab result version outside the allowed
  * transitions (docs/lab-results.md): approved, returned and superseded rows
- * are frozen; the only change ever made to an approved row is the controlled
- * `approved -> superseded` flip once a newer version is approved.
+ * are frozen; the only changes ever made to an approved row are the one-time
+ * release to the patient and the controlled `approved -> superseded` flip once
+ * a newer version is approved.
  */
 final class ImmutableLabResultException extends LogicException
 {
@@ -40,5 +41,15 @@ final class ImmutableLabResultException extends LogicException
     public static function delete(): self
     {
         return new self('Lab results are never deleted.');
+    }
+
+    public static function releaseNotApproved(): self
+    {
+        return new self('Only an approved lab result can be released to the patient.');
+    }
+
+    public static function incompleteRelease(): self
+    {
+        return new self('A release to the patient must record who released the result and when.');
     }
 }
