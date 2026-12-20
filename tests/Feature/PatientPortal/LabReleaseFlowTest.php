@@ -11,7 +11,10 @@ use App\Models\LabResult;
 use App\Models\LabTest;
 use App\Models\PatientAccountLink;
 use App\Models\User;
+use App\Services\Scheduling\SlotGenerator;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\PatientPortal\PortalFixtures;
 use Tests\Feature\Scheduling\SchedulingFixtures as F;
@@ -23,6 +26,9 @@ uses(PortalFixtures::class);
 | lab enters it -> senior technician approves it -> the doctor sees it -> the
 | patient portal still hides it -> the treating doctor releases it -> the right
 | patient can view and download it -> another patient cannot.
+| Then a released report through a lab correction: the patient sees "Being
+| updated" with no values and no printing until the doctor releases the
+| correction, which shows as a corrected result.
 */
 
 beforeEach(function () {
@@ -56,6 +62,95 @@ function asStaff(User $user): void
 {
     Auth::guard('patient')->logout();
     test()->actingAs($user);
+}
+
+/** Enter a value for the test, have another technician approve it and the treating doctor release it. */
+function labFlowRelease(string $value): LabResult
+{
+    $t = test();
+    asStaff($t->tech);
+    $t->post(route('lab.results.store', $t->item), ['value' => $value])->assertRedirect();
+    $result = LabResult::query()->where('lab_order_item_id', $t->item->id)->sole();
+    asStaff($t->senior);
+    $t->post(route('lab.results.approve', $result))->assertRedirect();
+    asStaff($t->doctor);
+    $t->post(route('lab.results.release', $result))->assertSessionHasNoErrors();
+
+    return $result->fresh();
+}
+
+/** The lab starts correcting the released result: a new version waiting for approval. */
+function labFlowCorrect(string $value, string $reason): LabResult
+{
+    $t = test();
+    asStaff($t->tech);
+    $t->post(route('lab.results.amend', $t->item), ['value' => $value, 'amend_reason' => $reason])->assertRedirect();
+
+    return LabResult::query()->where('lab_order_item_id', $t->item->id)->orderByDesc('version')->firstOrFail();
+}
+
+/**
+ * Meera's Records page lists this one lab order as given.
+ *
+ * @param  list<string>  $tests
+ * @param  list<string>  $corrected
+ * @param  list<string>  $updating
+ */
+function labFlowRecordsRow(array $tests, array $corrected, array $updating, bool $printable): void
+{
+    $t = test();
+    $t->get('/patient/records')->assertInertia(fn (Assert $page) => $page
+        ->has('lab_reports', 1)
+        ->where('lab_reports.0.id', (string) $t->order->id)
+        ->where('lab_reports.0.tests', $tests)
+        ->where('lab_reports.0.corrected', $corrected)
+        ->where('lab_reports.0.updating', $updating)
+        ->where('lab_reports.0.printable', $printable)
+        ->where('lab_reports.0.pending', 0));
+}
+
+/**
+ * The report opens at the phone's own width (not zoomed out), with a working Print button,
+ * and its print view is the full report.
+ */
+function labFlowAssertPrintable(TestResponse $response): TestResponse
+{
+    return $response->assertOk()
+        ->assertSee('<meta name="viewport" content="width=device-width, initial-scale=1">', false)
+        ->assertSee('<body class="">', false)
+        ->assertSee('<button type="button" onclick="window.print()">Print</button>', false)
+        ->assertDontSee('Printing is turned off');
+}
+
+/**
+ * The report shows the test as being updated, without the values given: Print is turned off,
+ * and the print view holds only a notice.
+ *
+ * @param  list<string>  $hidden
+ */
+function labFlowAssertBeingUpdated(TestResponse $response, array $hidden): TestResponse
+{
+    $response->assertOk()
+        ->assertSeeText('Haemoglobin (synthetic)')
+        ->assertSeeText('Being updated. Your doctor will share the new result.')
+        ->assertSee('<meta name="viewport" content="width=device-width, initial-scale=1">', false)
+        ->assertSee('<body class="no-print">', false)
+        ->assertSee('<button type="button" disabled aria-describedby="print-note">Print</button>', false)
+        ->assertDontSee('window.print()', false)
+        ->assertSeeText('Printing is turned off until your doctor shares the new result.')
+        ->assertSeeText('This report is being updated. Your doctor will share the new result. You can print the report after that.')
+        ->assertDontSee('Corrected result');
+    foreach ($hidden as $text) {
+        $response->assertDontSee($text);
+    }
+
+    return $response;
+}
+
+/** A time as the patient's report shows it. */
+function labFlowTime(CarbonInterface $time): string
+{
+    return $time->setTimezone(SlotGenerator::timezone())->format('d M Y, g:i A');
 }
 
 it('shows a critical result to its patient only after the treating doctor releases it', function () {
@@ -122,34 +217,119 @@ it('shows a critical result to its patient only after the treating doctor releas
     $this->get(route('lab.results.mine'))->assertRedirect(route('login'));
 });
 
-it('hides a released result again once the lab corrects it, until the doctor releases the correction', function () {
+it('lets the patient follow a released report through a lab correction', function () {
     $report = "/patient/records/lab-reports/{$this->order->id}";
+    $reason = 'Sample re-run after clot';
+    $opened = fn () => AuditLog::query()->where('action', 'patient_portal.document_opened')->count();
 
-    asStaff($this->tech);
-    $this->post(route('lab.results.store', $this->item), ['value' => '12.4']);
-    $v1 = LabResult::query()->where('lab_order_item_id', $this->item->id)->sole();
-    asStaff($this->senior);
-    $this->post(route('lab.results.approve', $v1));
-    asStaff($this->doctor);
-    $this->post(route('lab.results.release', $v1))->assertSessionHasNoErrors();
+    // The original: entered, approved by a second technician, released by the treating doctor.
+    $v1 = labFlowRelease('12.4');
+
+    // 1. Meera sees the released original in Records and by its link, and can print it.
+    $this->signInAs($this->meera);
+    labFlowRecordsRow(tests: ['Haemoglobin (synthetic)'], corrected: [], updating: [], printable: true);
+    labFlowAssertPrintable($this->get($report))->assertSee('12.4')->assertSee('Released to you by Dr. Kavya Iyer')
+        ->assertDontSee('Corrected result')->assertDontSee('Being updated');
+
+    // 2. Hours later the lab starts a correction. While it waits for approval the test stays
+    //    listed as being updated: neither value, not the lab's reason, and no printing.
+    $this->travel(3)->hours();
+    $v2 = labFlowCorrect('10.9', $reason);
+    expect($v2->status)->toBe(LabResultStatus::Entered)
+        ->and($v1->fresh()->status)->toBe(LabResultStatus::Approved);
 
     $this->signInAs($this->meera);
-    $this->get($report)->assertOk()->assertSee('12.4');
+    labFlowRecordsRow(tests: [], corrected: [], updating: ['Haemoglobin (synthetic)'], printable: false);
+    labFlowAssertBeingUpdated($this->get($report), ['12.4', '10.9', $reason]);
 
-    // The lab corrects it and another senior technician approves the correction.
-    asStaff($this->tech);
-    $this->post(route('lab.results.amend', $this->item), ['value' => '10.9', 'amend_reason' => 'Sample re-run after clot'])->assertRedirect();
-    $v2 = LabResult::query()->where('lab_order_item_id', $this->item->id)->where('version', 2)->sole();
+    // Deepak, an unrelated patient, gets "not found": no status, no test name.
+    $this->signInAs($this->deepak);
+    $this->get('/patient/records')->assertInertia(fn (Assert $page) => $page->where('lab_reports', []));
+    $this->get($report)->assertNotFound()->assertDontSee('Being updated')->assertDontSee('Haemoglobin')->assertDontSee('Meera');
+
+    // An unapproved correction cannot be released.
+    asStaff($this->doctor);
+    $this->postJson(route('lab.results.release', $v2))->assertStatus(409);
+
+    // 3. A senior technician approves the correction. Until the doctor releases it, the
+    //    patient still sees only that the test is being updated.
     asStaff($this->senior);
     $this->post(route('lab.results.approve', $v2))->assertRedirect();
+    expect($v1->fresh()->status)->toBe(LabResultStatus::Superseded)
+        ->and($v2->fresh()->status)->toBe(LabResultStatus::Approved)
+        ->and($v2->fresh()->released_at)->toBeNull();
 
     $this->signInAs($this->meera);
-    $this->get('/patient/records')->assertInertia(fn (Assert $page) => $page->where('lab_reports', []));
-    $this->get($report)->assertNotFound()->assertDontSee('12.4')->assertDontSee('10.9');
+    labFlowRecordsRow(tests: [], corrected: [], updating: ['Haemoglobin (synthetic)'], printable: false);
+    labFlowAssertBeingUpdated($this->get($report), ['12.4', '10.9', $reason]);
 
     asStaff($this->doctor);
+    $this->getJson(route('lab.results.for-encounter', $this->encounter))->assertOk()
+        ->assertJsonPath('results.0.result.value', '10.9')
+        ->assertJsonPath('results.0.released', false)
+        ->assertJsonPath('results.0.can_release', true);
+
+    // 4. The treating doctor releases the correction. Meera sees the new value marked as a
+    //    corrected result, with when the earlier result was released, and can print again.
+    $this->travel(20)->minutes();
     $this->post(route('lab.results.release', $v2))->assertSessionHasNoErrors();
+    $previous = labFlowTime($v1->fresh()->released_at);
 
     $this->signInAs($this->meera);
-    $this->get($report)->assertOk()->assertSee('10.9')->assertDontSee('12.4');
+    labFlowRecordsRow(tests: ['Haemoglobin (synthetic)'], corrected: ['Haemoglobin (synthetic)'], updating: [], printable: true);
+    labFlowAssertPrintable($this->get($report))->assertSee('10.9')
+        // Labelled, so the value still reads clearly when a phone stacks the table.
+        ->assertSee('<td data-label="Result">10.9<br><span class="status">Corrected result</span></td>', false)
+        ->assertSeeText("Corrected result. It replaces the result released to you on {$previous}.")
+        ->assertSeeText('Released to you by Dr. Kavya Iyer, '.labFlowTime($v2->fresh()->released_at).'.')
+        ->assertDontSee('12.4')->assertDontSee($reason)->assertDontSee('Being updated');
+
+    // Deepak still gets "not found".
+    $this->signInAs($this->deepak);
+    $this->get('/patient/records')->assertInertia(fn (Assert $page) => $page->where('lab_reports', []));
+    $this->get($report)->assertNotFound()->assertDontSee('10.9')->assertDontSee('12.4')->assertDontSee('Corrected result')->assertDontSee('Meera');
+
+    // Meera's four openings are audited; Deepak's attempts are not openings.
+    expect($opened())->toBe(4)
+        ->and(AuditLog::query()->where('action', 'lab.result.released')->count())->toBe(2);
+});
+
+it('shows the released result again when the approver sends the correction back', function () {
+    $report = "/patient/records/lab-reports/{$this->order->id}";
+    labFlowRelease('12.4');
+    $v2 = labFlowCorrect('10.9', 'Possible transcription error');
+
+    $this->signInAs($this->meera);
+    labFlowAssertBeingUpdated($this->get($report), ['12.4', '10.9']);
+
+    // The approver sends the correction back: the released original is the current result again.
+    asStaff($this->senior);
+    $this->post(route('lab.results.return', $v2), ['reason' => 'Original value confirmed on re-run'])->assertRedirect();
+    expect($v2->fresh()->status)->toBe(LabResultStatus::Returned)
+        ->and($this->item->fresh()->status)->toBe(LabItemStatus::Approved);
+
+    $this->signInAs($this->meera);
+    labFlowRecordsRow(tests: ['Haemoglobin (synthetic)'], corrected: [], updating: [], printable: true);
+    labFlowAssertPrintable($this->get($report))->assertSee('12.4')
+        ->assertDontSee('10.9')->assertDontSee('Corrected result')->assertDontSee('Original value confirmed');
+});
+
+it('names the latest earlier release when a result is corrected twice', function () {
+    $report = "/patient/records/lab-reports/{$this->order->id}";
+    $v1 = labFlowRelease('12.4');
+
+    foreach (['10.9' => 'Sample re-run after clot', '11.2' => 'Analyser recalibrated'] as $value => $reason) {
+        $this->travel(2)->hours();
+        $correction = labFlowCorrect((string) $value, $reason);
+        asStaff($this->senior);
+        $this->post(route('lab.results.approve', $correction))->assertRedirect();
+        asStaff($this->doctor);
+        $this->post(route('lab.results.release', $correction))->assertSessionHasNoErrors();
+    }
+    $v2 = LabResult::query()->where('lab_order_item_id', $this->item->id)->where('version', 2)->sole();
+
+    $this->signInAs($this->meera);
+    labFlowAssertPrintable($this->get($report))->assertSee('11.2')->assertDontSee('10.9')->assertDontSee('12.4')
+        ->assertSeeText('Corrected result. It replaces the result released to you on '.labFlowTime($v2->released_at).'.')
+        ->assertDontSeeText(labFlowTime($v1->released_at));
 });

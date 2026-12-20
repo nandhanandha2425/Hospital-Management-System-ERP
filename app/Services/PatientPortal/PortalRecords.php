@@ -5,6 +5,7 @@ namespace App\Services\PatientPortal;
 use App\Enums\AppointmentStatus;
 use App\Enums\EncounterStatus;
 use App\Enums\InvoiceStatus;
+use App\Enums\LabItemStatus;
 use App\Enums\LabResultStatus;
 use App\Enums\PrescriptionStatus;
 use App\Models\Appointment;
@@ -26,6 +27,7 @@ use App\Services\Opd\TokenService;
 use App\Services\Patients\PatientAge;
 use App\Services\Scheduling\SlotGenerator;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -41,7 +43,9 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * - prescriptions: signed by the doctor and not cancelled;
  * - lab results: the current approved version, and only once the treating
  *   doctor has released it to the patient (critical results too). Approval
- *   alone shows a result to doctors, never here;
+ *   alone shows a result to doctors, never here. While the lab corrects a
+ *   released result, the test shows as being updated with no values until the
+ *   doctor releases the correction, which is then marked as corrected;
  * - bills: issued invoices (cancelled ones stay visible, marked), never drafts;
  *   receipts for payments on those invoices.
  * Never: consultation notes, diagnoses, lab order notes, result comments,
@@ -144,7 +148,13 @@ final class PortalRecords
         return $prescription;
     }
 
-    /** @return list<array<string, mixed>> lab orders that have at least one result released to the patient */
+    /**
+     * Lab orders with at least one test the patient may follow: a released result,
+     * or a released result the lab is now correcting (listed as being updated,
+     * without values). See {@see self::labItemStates()}.
+     *
+     * @return list<array<string, mixed>>
+     */
     public function labReports(PatientAccount $account): array
     {
         $tz = SlotGenerator::timezone();
@@ -154,24 +164,28 @@ final class PortalRecords
         }
 
         $orders = LabOrder::acrossBranches()->whereIn('patient_id', $ids)->orderByDesc('created_at')->limit(100)->get(['id', 'patient_id', 'created_at']);
-        $items = LabOrderItem::acrossBranches()->whereIn('lab_order_id', $orders->pluck('id'))->get(['id', 'lab_order_id', 'test_name', 'status', 'cancelled_at']);
-        $released = $this->releasedResults($items->pluck('id')->all())->get(['id', 'lab_order_item_id', 'released_at'])->keyBy('lab_order_item_id');
+        $items = LabOrderItem::acrossBranches()->whereIn('lab_order_id', $orders->pluck('id'))->whereNull('cancelled_at')->get(['id', 'lab_order_id', 'test_name', 'status']);
+        $states = $this->labItemStates($items);
 
         $rows = [];
         foreach ($orders as $order) {
-            $orderItems = $items->where('lab_order_id', $order->id)->whereNull('cancelled_at');
-            $ready = $orderItems->filter(fn (LabOrderItem $i) => $released->has($i->id));
-            if ($ready->isEmpty()) {
+            $orderItems = $items->where('lab_order_id', $order->id);
+            $ready = $orderItems->filter(fn (LabOrderItem $i) => ($states[$i->id]['state'] ?? null) === 'ready');
+            $updating = $orderItems->filter(fn (LabOrderItem $i) => ($states[$i->id]['state'] ?? null) === 'updating');
+            if ($ready->isEmpty() && $updating->isEmpty()) {
                 continue;
             }
 
-            $latest = $ready->map(fn (LabOrderItem $i) => $released[$i->id]->released_at)->filter()->max();
+            $latest = $ready->map(fn (LabOrderItem $i) => $states[$i->id]['result']->released_at)->filter()->max();
             $rows[] = [
                 'id' => (string) $order->id,
                 'date' => $order->created_at?->setTimezone($tz)->format('d M Y'),
                 'ready_at' => $latest?->setTimezone($tz)->format('d M Y'),
                 'tests' => $ready->pluck('test_name')->values()->all(),
-                'pending' => $orderItems->count() - $ready->count(),
+                'corrected' => $ready->filter(fn (LabOrderItem $i) => $states[$i->id]['previous_released_at'] !== null)->pluck('test_name')->values()->all(),
+                'updating' => $updating->pluck('test_name')->values()->all(),
+                'printable' => $updating->isEmpty(),
+                'pending' => $orderItems->count() - $ready->count() - $updating->count(),
             ];
         }
 
@@ -179,8 +193,12 @@ final class PortalRecords
     }
 
     /**
-     * Data for the printable lab report: released results only, no comments or
-     * order notes. An order with nothing released yet is "not found".
+     * Data for the printable lab report. Released results show with who checked
+     * and released them; a correction also says when the result it replaces was
+     * released. A test being corrected shows only its name and status, and the
+     * report cannot be printed until the doctor releases the correction. Never
+     * comments, correction reasons or order notes. An order with nothing
+     * released yet is "not found".
      *
      * @return array<string, mixed>
      */
@@ -189,16 +207,42 @@ final class PortalRecords
         $tz = SlotGenerator::timezone();
         $order = LabOrder::acrossBranches()->whereIn('patient_id', $this->owned($account))->find($orderId) ?? throw new NotFoundHttpException;
         $items = LabOrderItem::acrossBranches()->where('lab_order_id', $order->id)->whereNull('cancelled_at')->orderBy('id')->get();
-        $results = $this->releasedResults($items->pluck('id')->all())->get()->keyBy('lab_order_item_id');
+        $states = $this->labItemStates($items);
 
-        if ($results->isEmpty()) {
+        if ($states === []) {
             throw new NotFoundHttpException;
         }
 
-        $staff = $results->pluck('approved_by')->merge($results->pluck('released_by'))->filter()->unique();
+        $shown = collect($states)->pluck('result')->filter();
+        $staff = $shown->pluck('approved_by')->merge($shown->pluck('released_by'))->filter()->unique();
         $names = User::query()->whereIn('id', $staff)->pluck('name', 'id');
         $patient = Patient::acrossBranches()->findOrFail($order->patient_id);
         $branch = Branch::query()->find($order->branch_id);
+        $at = fn (?CarbonInterface $time) => $time?->setTimezone($tz)->format('d M Y, g:i A');
+
+        $rows = $items->filter(fn (LabOrderItem $i) => isset($states[$i->id]))->map(function (LabOrderItem $i) use ($states, $names, $at) {
+            $state = $states[$i->id];
+            if ($state['state'] === 'updating') {
+                return ['state' => 'updating', 'test' => $i->test_name, 'accession' => $i->accession_no];
+            }
+
+            $r = $state['result'];
+
+            return [
+                'state' => 'ready',
+                'test' => $i->test_name,
+                'accession' => $i->accession_no,
+                'value' => $r->value,
+                'unit' => $r->unit,
+                'ref_range' => $r->ref_range,
+                'flag' => $r->flag?->value,
+                'approved_by' => (string) ($names[$r->approved_by] ?? ''),
+                'approved_at' => $at($r->approved_at),
+                'released_by' => (string) ($names[$r->released_by] ?? ''),
+                'released_at' => $at($r->released_at),
+                'previous_released_at' => $at($state['previous_released_at']),
+            ];
+        })->values()->all();
 
         return [
             'hospital' => (string) config('app.name'),
@@ -210,24 +254,9 @@ final class PortalRecords
                 'age_sex' => trim(PatientAge::label($patient->dob, $patient->age_years_approx).' · '.ucfirst($patient->gender->value), ' ·'),
             ],
             'ordered_on' => $order->created_at?->setTimezone($tz)->format('d M Y'),
-            'rows' => $items->filter(fn (LabOrderItem $i) => $results->has($i->id))->map(function (LabOrderItem $i) use ($results, $names, $tz) {
-                /** @var LabResult $r */
-                $r = $results[$i->id];
-
-                return [
-                    'test' => $i->test_name,
-                    'accession' => $i->accession_no,
-                    'value' => $r->value,
-                    'unit' => $r->unit,
-                    'ref_range' => $r->ref_range,
-                    'flag' => $r->flag?->value,
-                    'approved_by' => (string) ($names[$r->approved_by] ?? ''),
-                    'approved_at' => $r->approved_at?->setTimezone($tz)->format('d M Y, g:i A'),
-                    'released_by' => (string) ($names[$r->released_by] ?? ''),
-                    'released_at' => $r->released_at?->setTimezone($tz)->format('d M Y, g:i A'),
-                ];
-            })->values()->all(),
-            'pending' => $items->count() - $results->count(),
+            'rows' => $rows,
+            'printable' => ! in_array('updating', array_column($rows, 'state'), true),
+            'pending' => $items->count() - count($states),
         ];
     }
 
@@ -348,20 +377,49 @@ final class PortalRecords
     // ---- Internals -------------------------------------------------------------------
 
     /**
-     * The versions a patient may read: the current approved version of each
-     * item, once the treating doctor has released it. Critical results follow
-     * the same rule; superseded versions never show, even if released before.
+     * What the patient may see of each lab test, keyed by order item id. Tests
+     * never released to the patient are left out (they count as not ready).
      *
-     * @param  list<int>  $itemIds
-     * @return Builder<LabResult>
+     * - `ready`: the current approved version is released and no correction is
+     *   under way. Critical results follow the same rule. `previous_released_at`
+     *   is set when it corrects a result the patient was shown before: the time
+     *   of the latest earlier release.
+     * - `updating`: the patient was shown a released result, but the lab is now
+     *   correcting it, or the correction waits for the treating doctor's
+     *   release. Neither value is passed on. If the approver sends the
+     *   correction back, the released version is current again and shows.
+     *
+     * @param  Collection<int, LabOrderItem>  $items  not cancelled, with `id` and `status`
+     * @return array<int, array{state: 'ready', result: LabResult, previous_released_at: ?CarbonInterface}|array{state: 'updating'}>
      */
-    private function releasedResults(array $itemIds): Builder
+    private function labItemStates(Collection $items): array
     {
-        return LabResult::acrossBranches()
-            ->whereIn('lab_order_item_id', $itemIds)
-            ->where('status', LabResultStatus::Approved->value)
-            ->whereNotNull('released_by')
-            ->whereNotNull('released_at');
+        $versions = LabResult::acrossBranches()
+            ->whereIn('lab_order_item_id', $items->pluck('id')->all())
+            ->whereIn('status', [LabResultStatus::Approved->value, LabResultStatus::Superseded->value])
+            ->orderBy('version')
+            ->get()
+            ->groupBy('lab_order_item_id');
+
+        $states = [];
+        foreach ($items as $item) {
+            $released = $versions->get($item->id, collect())->filter(fn (LabResult $r) => $r->released_by !== null && $r->released_at !== null);
+            if ($released->isEmpty()) {
+                continue;
+            }
+
+            $current = $versions->get($item->id)->first(fn (LabResult $r) => $r->status === LabResultStatus::Approved);
+            if ($current === null || $current->released_at === null || $item->status !== LabItemStatus::Approved) {
+                $states[$item->id] = ['state' => 'updating'];
+
+                continue;
+            }
+
+            $previous = $released->filter(fn (LabResult $r) => $r->version < $current->version)->last();
+            $states[$item->id] = ['state' => 'ready', 'result' => $current, 'previous_released_at' => $previous?->released_at];
+        }
+
+        return $states;
     }
 
     /**

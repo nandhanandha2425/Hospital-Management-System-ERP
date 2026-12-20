@@ -39,11 +39,17 @@ lab panel or the result page.
   `lab.result.released`. Releasing it again changes nothing (no second audit row). There is no "un-release".
   The model guard allows the stamp only on an approved row, only with both columns, and never changes it after;
   a superseded version keeps its stamp as history.
-- **Corrections:** a correction is a new version with no release. Once it is approved, the patient stops seeing
-  the old value, and sees the new one after the doctor releases it. While a correction waits for approval, a
-  released old version stays visible to the patient (as it does to doctors).
-- **Patient side:** `PortalRecords` lists and prints only approved versions with a release, for the account's own
-  linked records. A report link for an order with nothing released, or for someone else's order, is a 404.
+- **Corrections:** a correction is a new version with no release. From the moment the lab starts correcting a
+  released result until the doctor releases the approved correction, the patient sees the test listed as
+  "Being updated. Your doctor will share the new result." on Records and on the report, with neither value, and
+  the report cannot be printed (the Print button is off and the print view holds only a notice). Doctors keep
+  seeing the approved version meanwhile. Once released, the new value shows as **Corrected result** with the
+  date and time of the latest earlier release; the correction reason stays internal. If the approver sends the
+  correction back, the released version is current again and shows as before.
+- **Patient side:** `PortalRecords::labItemStates` decides per test: released and current (shown), being updated
+  (released before, now correcting or awaiting release; no values), or not ready (never released; counted
+  only). Only for the account's own linked records: a report link for an order with nothing ever released, or
+  for someone else's order, is a 404.
 - Releasing also marks the result as seen by the ordering doctor (`doctor_viewed_at`), so it leaves
   "Results ready". The doctor dashboard shows "To release to patients".
 - Results approved before this step existed (migration `2026_12_24_000200`, no backfill) stay hidden from
@@ -82,7 +88,7 @@ plain decimals (up to 4 decimals). Bounds are inclusive and checked critical-fir
 | Lab staff (`lab.results.enter` or `.approve`, not a doctor) | Every version with entrant, approver, returner, reasons. |
 | Nurse, reception, billing, pharmacist, admin | 403 (no `lab.results.view`). |
 | Another branch | 404. |
-| Patient (portal) | Their own results only, after the treating doctor released them (see above). Staff routes are closed to patient sessions. |
+| Patient (portal) | Their own results only, after the treating doctor released them (see above). While a released result is being corrected: the test name and "Being updated", no values, no printing. Never comments or correction reasons. Staff routes are closed to patient sessions. |
 
 Opening `lab.results.show` is audited as `lab.result.viewed` for every viewer. When the ordering doctor opens an
 approved result, `lab_order_items.doctor_viewed_at` is set; the doctor dashboard's "Results ready" counts approved
