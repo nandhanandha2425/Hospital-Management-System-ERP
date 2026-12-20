@@ -129,6 +129,28 @@ it('shows a patient their own released records only', function () {
         ->and(AuditLog::query()->where('action', 'patient_portal.document_opened')->whereNotNull('user_id')->count())->toBe(0);
 });
 
+it('opens every document at the phone\'s width, with each value labelled for small screens', function () {
+    $this->signInAs($this->bina);
+    $ids = $this->ids;
+    $viewport = '<meta name="viewport" content="width=device-width, initial-scale=1">';
+    // On narrow screens the tables become labelled lines; printing keeps the tables.
+    $phoneOnly = '@media screen and (max-width:32rem)';
+
+    $this->get("/patient/records/prescriptions/{$ids['signed']}")->assertOk()
+        ->assertSee($viewport, false)->assertSee($phoneOnly, false)
+        ->assertSee('<td data-label="Dose">', false)->assertSee('<td data-label="Frequency">', false)
+        ->assertSee('<td data-label="Instructions">', false);
+    $this->get("/patient/records/lab-reports/{$ids['order']}")->assertOk()
+        ->assertSee($viewport, false)->assertSee($phoneOnly, false)
+        ->assertSee('<td data-label="Result">13.9</td>', false);
+    $this->get("/patient/bills/invoices/{$ids['invoice']}")->assertOk()
+        ->assertSee($viewport, false)->assertSee($phoneOnly, false)
+        ->assertSee('<td class="n">1</td><td class="desc">Consultation</td><td class="r" data-label="Qty">1</td>', false)
+        ->assertSee('<td data-label="Receipt">RCT-000777</td>', false);
+    $this->get("/patient/bills/receipts/{$ids['payment']}")->assertOk()
+        ->assertSee($viewport, false);
+});
+
 it('never shows consultation notes, diagnoses or internal comments on any patient page', function () {
     $this->signInAs($this->bina);
 

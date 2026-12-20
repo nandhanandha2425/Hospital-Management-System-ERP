@@ -100,11 +100,17 @@ Only their own records, and only what has been released:
 | Bills & receipts | issued (or cancelled) invoices, their receipts and the balance to pay | draft invoices |
 | My profile | name, verified mobile, UHID and branch | |
 
-Documents open as print pages, which the phone can print or save as PDF. The lab
-report opens at the phone's own width: on a narrow screen each result is shown as
-labelled lines (Result, Unit, Reference range, Flag) instead of a wide table, so
-nothing is cut off at the side; printing always uses the table. (The prescription,
-bill and receipt pages do not do this yet: on a phone they open zoomed out.)
+Documents open as print pages, which the phone can print or save as PDF. Every
+document (prescription, lab report, bill, receipt) opens at the phone's own width
+with a full-size Print button. Below 512 px wide, the tables become labelled lines,
+so nothing is cut off at the side:
+- prescription: each medicine, then Dose, Frequency, Duration, Route, Instructions;
+- lab report: each test, then Result, Unit, Reference range, Flag;
+- bill: "1. Description", then Qty, Unit price, Amount; the totals as two columns;
+  each payment as Receipt, Date, Method, Amount.
+
+The receipt already fits. Printing always uses the tables, unchanged; staff print
+the same pages.
 
 A lab result reaches the patient in two separate steps (docs/lab-results.md,
 "Release to the patient"): a second lab technician approves it, which shows it to
