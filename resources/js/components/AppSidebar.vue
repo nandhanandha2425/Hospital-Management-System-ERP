@@ -17,6 +17,7 @@ import {
     Pill,
     Receipt,
     Undo2,
+    UserCheck,
     UserRound,
     Users,
 } from 'lucide-vue-next';
@@ -31,8 +32,10 @@ const mainNavItems = computed<NavItem[]>(() => {
     const doctor = page.props.auth.roles?.includes('doctor');
     const items: Array<NavItem & { permission: string }> = [
         { title: 'Patients', href: '/patients/search', icon: UserRound, permission: 'patients.view' },
+        { title: 'Online sign-ups', href: '/reception/online-sign-ups', icon: UserCheck, permission: 'patients.portal.verify' },
         { title: 'Appointments', href: '/appointments', icon: CalendarDays, permission: 'appointments.view' },
         { title: doctor ? 'My queue' : 'OPD desk', href: doctor ? '/opd/queue' : '/opd/desk', icon: ClipboardList, permission: 'queue.view' },
+        { title: 'Lab results', href: '/lab-results/mine', icon: FlaskConical, permission: 'lab.results.release' },
         { title: 'Ward and beds', href: '/ward', icon: BedDouble, permission: 'ipd.view' },
         { title: 'Vitals queue', href: '/vitals/queue', icon: Activity, permission: 'vitals.view' },
         { title: 'Lab worklist', href: '/lab/worklist', icon: FlaskConical, permission: 'lab.samples.collect' },

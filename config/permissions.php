@@ -30,6 +30,7 @@ return [
         'patients.create' => 'Register patients',
         'patients.edit' => 'Edit patient demographics',
         'patients.merge' => 'Merge duplicate patient records',
+        'patients.portal.verify' => 'Confirm online sign-ups that resemble an existing record',
 
         // Appointments / OPD front desk
         'appointments.view' => 'View appointments',
@@ -69,6 +70,7 @@ return [
         'lab.results.view' => 'View lab results',
         'lab.results.enter' => 'Enter lab results',
         'lab.results.approve' => 'Approve lab results (never one you entered)',
+        'lab.results.release' => 'Release approved lab results to the patient portal (treating doctor only)',
 
         // Pharmacy
         'pharmacy.stock.view' => 'View pharmacy stock',
@@ -103,7 +105,7 @@ return [
             'label' => 'Receptionist',
             'home' => 'dashboard.reception',
             'permissions' => [
-                'patients.view', 'patients.create', 'patients.edit',
+                'patients.view', 'patients.create', 'patients.edit', 'patients.portal.verify',
                 'appointments.view', 'appointments.create', 'appointments.edit', 'appointments.cancel', 'appointments.checkin',
                 'queue.view', 'queue.manage',
                 'vitals.view', 'vitals.create', 'vitals.edit',
@@ -122,7 +124,7 @@ return [
                 'consultations.view', 'consultations.create', 'consultations.edit', 'consultations.sign',
                 'prescriptions.view', 'prescriptions.create', 'prescriptions.edit', 'prescriptions.cancel',
                 'lab.orders.view', 'lab.orders.create', 'lab.orders.cancel',
-                'lab.results.view',
+                'lab.results.view', 'lab.results.release',
                 'ipd.view', 'ipd.admit', 'ipd.discharge',
             ],
         ],

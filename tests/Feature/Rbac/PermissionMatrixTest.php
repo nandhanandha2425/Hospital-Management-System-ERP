@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Gate;
 | permission can never land in another role's column by accident.
 */
 const EXPECTED_PERMISSIONS = [
-    'patients.view', 'patients.create', 'patients.edit', 'patients.merge',
+    'patients.view', 'patients.create', 'patients.edit', 'patients.merge', 'patients.portal.verify',
     'appointments.view', 'appointments.create', 'appointments.edit', 'appointments.cancel', 'appointments.checkin',
     'queue.view', 'queue.manage',
     'vitals.view', 'vitals.create', 'vitals.edit',
@@ -21,7 +21,7 @@ const EXPECTED_PERMISSIONS = [
     'prescriptions.view', 'prescriptions.create', 'prescriptions.edit', 'prescriptions.cancel', 'prescriptions.dispense',
     'lab.orders.view', 'lab.orders.create', 'lab.orders.cancel',
     'lab.samples.collect', 'lab.samples.receive',
-    'lab.results.view', 'lab.results.enter', 'lab.results.approve',
+    'lab.results.view', 'lab.results.enter', 'lab.results.approve', 'lab.results.release',
     'pharmacy.stock.view', 'pharmacy.stock.manage', 'pharmacy.stock.adjust',
     'billing.invoices.view', 'billing.invoices.create', 'billing.invoices.edit',
     'billing.payments.create', 'billing.refunds.request', 'billing.refunds.approve', 'billing.prices.manage',
@@ -31,7 +31,7 @@ const EXPECTED_PERMISSIONS = [
 
 const EXPECTED_MATRIX = [
     'receptionist' => [
-        'patients.view', 'patients.create', 'patients.edit',
+        'patients.view', 'patients.create', 'patients.edit', 'patients.portal.verify',
         'appointments.view', 'appointments.create', 'appointments.edit', 'appointments.cancel', 'appointments.checkin',
         'queue.view', 'queue.manage',
         'vitals.view', 'vitals.create', 'vitals.edit',
@@ -42,7 +42,7 @@ const EXPECTED_MATRIX = [
         'consultations.view', 'consultations.create', 'consultations.edit', 'consultations.sign',
         'prescriptions.view', 'prescriptions.create', 'prescriptions.edit', 'prescriptions.cancel',
         'lab.orders.view', 'lab.orders.create', 'lab.orders.cancel',
-        'lab.results.view',
+        'lab.results.view', 'lab.results.release',
         'ipd.view', 'ipd.admit', 'ipd.discharge',
     ],
     'nurse' => [

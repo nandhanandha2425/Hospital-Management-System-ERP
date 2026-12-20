@@ -37,7 +37,11 @@ return Application::configure(basePath: dirname(__DIR__))
                 return $response;
             }
 
-            return Inertia::render('ErrorPage', ['status' => $status])
+            return Inertia::render('ErrorPage', [
+                'status' => $status,
+                // Patients get patient words and a way back to the patient portal, not the staff login.
+                'audience' => $request->is('patient', 'patient/*') ? 'patient' : 'staff',
+            ])
                 ->toResponse($request)
                 ->setStatusCode($status);
         });

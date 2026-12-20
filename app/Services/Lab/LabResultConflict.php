@@ -24,4 +24,14 @@ class LabResultConflict extends DomainException
     {
         return new self('Only an approved result can be amended, and not while another correction is waiting for approval.');
     }
+
+    public static function notReleasable(): self
+    {
+        return new self('Only the current approved result can be released to the patient. It may have been corrected: refresh and check the latest result.');
+    }
+
+    public static function correctionPending(): self
+    {
+        return new self('The lab is correcting this result. Release it after the correction is approved.');
+    }
 }

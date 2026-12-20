@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Providers\PatientPortalServiceProvider;
+use App\Services\PatientPortal\PortalSession;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -48,6 +50,24 @@ class HandleInertiaRequests extends Middleware
                 'roles' => fn () => $request->user()?->roleNames() ?? [],
                 'permissions' => fn () => $request->user()?->permissionNames() ?? [],
             ],
+            // Patient portal pages only: who is signed in (first name), help details and the flash message.
+            'portal' => fn () => $request->is('patient', 'patient/*') ? $this->portal($request) : null,
         ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function portal(Request $request): array
+    {
+        $account = PortalSession::account();
+        $first = $account !== null ? strtok(trim($account->name), ' ') : false;
+
+        return [
+            'signed_in' => $account !== null,
+            'first_name' => $first === false ? null : $first,
+            'help_phone' => (string) config('hms.patient_portal.help_phone'),
+            'help_hours' => (string) config('hms.patient_portal.help_hours'),
+            'test_sms' => PatientPortalServiceProvider::showsFakeOutbox(),
+            'flash' => $request->hasSession() ? $request->session()->get('status') : null,
+        ];
     }
 }

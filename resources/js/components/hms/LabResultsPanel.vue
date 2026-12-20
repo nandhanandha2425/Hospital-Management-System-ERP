@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { formatDate, formatTime } from '@/components/hms/format';
+import ReleaseToPatient from '@/components/hms/labResults/ReleaseToPatient.vue';
 import ResultFlag from '@/components/hms/labResults/ResultFlag.vue';
 import type { ClinicianLabItem, ForEncounterResponse, LaboratoryLabItem } from '@/components/hms/labResults/types';
 import StatusPill from '@/components/hms/StatusPill.vue';
@@ -13,6 +14,7 @@ import { computed, onMounted, ref, watch } from 'vue';
  * Lab results for one encounter, loaded from `lab.results.for-encounter`.
  * Doctors receive ONLY approved results (the server filters; this component never sees anything else).
  * Critical results are listed first in a highlighted block. Values are never logged.
+ * Approved results reach the patient's online account only after the treating doctor releases them here.
  */
 const props = defineProps<{ encounterId: string }>();
 
@@ -21,8 +23,8 @@ const data = ref<ForEncounterResponse | null>(null);
 
 const when = (iso: string | null) => (iso ? `${formatDate(iso)}, ${formatTime(iso)}` : '');
 
-async function load() {
-    state.value = 'loading';
+async function load(quiet = false) {
+    if (!quiet) state.value = 'loading';
     try {
         const response = await fetch(route('lab.results.for-encounter', { encounter: props.encounterId }), {
             headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
@@ -40,8 +42,11 @@ async function load() {
     }
 }
 
-onMounted(load);
-watch(() => props.encounterId, load);
+onMounted(() => load());
+watch(
+    () => props.encounterId,
+    () => load(),
+);
 
 const clinicianItems = computed<ClinicianLabItem[]>(() => (data.value?.view === 'clinician' ? data.value.results : []));
 const laboratoryItems = computed<LaboratoryLabItem[]>(() => (data.value?.view === 'laboratory' ? data.value.results : []));
@@ -57,9 +62,11 @@ const statusLabel: Record<string, string> = { entered: 'Awaiting approval', appr
                 <CardTitle id="lab-results-heading" class="flex items-center gap-2 text-base">
                     <FlaskConical class="size-4" aria-hidden="true" /> Lab results
                 </CardTitle>
-                <CardDescription>Only results approved by a second lab technician are shown.</CardDescription>
+                <CardDescription>
+                    Only results approved by a second lab technician are shown. The patient sees a result online only after you release it.
+                </CardDescription>
             </div>
-            <Button type="button" variant="outline" size="sm" :disabled="state === 'loading'" @click="load">
+            <Button type="button" variant="outline" size="sm" :disabled="state === 'loading'" @click="load()">
                 <RefreshCw class="size-4" aria-hidden="true" /> Refresh
             </Button>
         </CardHeader>
@@ -119,6 +126,7 @@ const statusLabel: Record<string, string> = { entered: 'Awaiting approval', appr
                                 Approved by {{ item.result.approved_by }} on {{ when(item.result.approved_at) }} · entered by
                                 {{ item.result.entered_by }}
                             </p>
+                            <ReleaseToPatient :item="item" class="mt-1" @released="load(true)" />
                         </li>
                     </ul>
                 </template>

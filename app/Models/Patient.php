@@ -36,7 +36,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $duplicate_of_patient_id
  * @property string|null $duplicate_override_reason
  * @property int|null $merged_into_id
- * @property int $created_by
+ * @property int|null $created_by null when the patient registered online
+ * @property string $registered_via staff|patient_portal
  */
 class Patient extends Model
 {
@@ -61,7 +62,11 @@ class Patient extends Model
         'duplicate_override_reason',
         'merged_into_id',
         'created_by',
+        'registered_via',
     ];
+
+    /** @var array<string, mixed> */
+    protected $attributes = ['registered_via' => 'staff'];
 
     /** @var list<string> */
     protected $hidden = ['abha_id', 'dedup_key'];

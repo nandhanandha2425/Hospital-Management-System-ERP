@@ -44,26 +44,104 @@ class SlotGenerator
         $day = self::localDay($date);
         $now = CarbonImmutable::instance($now ?? now())->utc();
 
-        $schedules = DoctorSchedule::query()
-            ->where('doctor_id', $doctorId)
-            ->where('is_active', true)
-            ->where('weekday', $day->dayOfWeek)
-            ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
-            ->get()
+        $schedules = $this->schedules($doctorId, $branchId, $day->dayOfWeek)
             ->filter(fn (DoctorSchedule $s) => $this->coversDate($s, $day));
 
         if ($schedules->isEmpty()) {
             return collect();
         }
 
-        $taken = Appointment::query()
+        return $this->build($day, $schedules, $this->taken($doctorId, $day, $day->addDay()->startOfDay()), $now);
+    }
+
+    /**
+     * Free slots per local day for the next `$days` days (today first), with the
+     * same rules as forDoctorOnDate. Days the doctor does not work are left out.
+     *
+     * @return array<string, array{free: int, first: Slot|null}> keyed by local Y-m-d
+     */
+    public function availability(int $doctorId, int $branchId, int $days, ?CarbonInterface $now = null): array
+    {
+        $now = CarbonImmutable::instance($now ?? now())->utc();
+        $from = self::localDay($now);
+        $until = $from->addDays(max(1, $days));
+
+        $all = $this->schedules($doctorId, $branchId);
+        if ($all->isEmpty()) {
+            return [];
+        }
+
+        $taken = $this->taken($doctorId, $from, $until);
+        $result = [];
+        for ($day = $from; $day < $until; $day = $day->addDay()->startOfDay()) {
+            $schedules = $all->filter(fn (DoctorSchedule $s) => (int) $s->weekday === $day->dayOfWeek && $this->coversDate($s, $day));
+            if ($schedules->isEmpty()) {
+                continue;
+            }
+
+            $free = $this->build($day, $schedules, $taken, $now)->filter(fn (Slot $slot) => $slot->status === Slot::FREE);
+            $result[$day->format('Y-m-d')] = ['free' => $free->count(), 'first' => $free->first()];
+        }
+
+        return $result;
+    }
+
+    /** The earliest free slot in the next `$days` days, or null. */
+    public function firstFree(int $doctorId, int $branchId, int $days, ?CarbonInterface $now = null): ?Slot
+    {
+        foreach ($this->availability($doctorId, $branchId, $days, $now) as $day) {
+            if ($day['first'] !== null) {
+                return $day['first'];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Active weekly templates. With a branch, read across the branch scope (the
+     * caller names a branch it has verified, as staff screens and the patient
+     * portal both do); without one, through the signed-in user's branches.
+     *
+     * @return Collection<int, DoctorSchedule>
+     */
+    private function schedules(int $doctorId, ?int $branchId, ?int $weekday = null): Collection
+    {
+        $query = $branchId !== null
+            ? DoctorSchedule::acrossBranches()->where('branch_id', $branchId)
+            : DoctorSchedule::query();
+
+        return $query
+            ->where('doctor_id', $doctorId)
+            ->where('is_active', true)
+            ->when($weekday !== null, fn ($q) => $q->where('weekday', $weekday))
+            ->get();
+    }
+
+    /**
+     * Start instants (UTC timestamps) the doctor is already booked for. Read in
+     * every branch: `slot_lock` is unique per doctor, wherever the booking was made.
+     *
+     * @return Collection<int, bool>
+     */
+    private function taken(int $doctorId, CarbonImmutable $fromLocalDay, CarbonImmutable $untilLocalDay): Collection
+    {
+        return Appointment::acrossBranches()
             ->where('doctor_id', $doctorId)
             ->whereNotNull('slot_lock')
-            ->where('slot_start', '>=', $day->utc())
-            ->where('slot_start', '<', $day->addDay()->startOfDay()->utc())
+            ->where('slot_start', '>=', $fromLocalDay->utc())
+            ->where('slot_start', '<', $untilLocalDay->utc())
             ->pluck('slot_start')
             ->mapWithKeys(fn ($start) => [CarbonImmutable::parse($start, 'UTC')->getTimestamp() => true]);
+    }
 
+    /**
+     * @param  Collection<int, DoctorSchedule>  $schedules  templates that apply on `$day`
+     * @param  Collection<int, bool>  $taken
+     * @return Collection<int, Slot> ordered by start
+     */
+    private function build(CarbonImmutable $day, Collection $schedules, Collection $taken, CarbonImmutable $now): Collection
+    {
         $slots = [];
         foreach ($schedules as $schedule) {
             $step = max(1, (int) $schedule->slot_minutes);

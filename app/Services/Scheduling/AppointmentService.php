@@ -2,13 +2,19 @@
 
 namespace App\Services\Scheduling;
 
+use App\Enums\AppointmentSource;
 use App\Enums\AppointmentStatus;
+use App\Enums\EncounterStatus;
 use App\Enums\VisitType;
 use App\Models\Appointment;
+use App\Models\Encounter;
 use App\Models\Patient;
+use App\Models\PatientAccount;
 use App\Models\User;
+use App\Services\Audit\AuditLogger;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -47,13 +53,124 @@ class AppointmentService
         ?string $notes = null,
         ?CarbonInterface $now = null,
     ): Appointment {
-        $now = CarbonImmutable::instance($now ?? now())->utc();
-        $start = CarbonImmutable::instance($slotStart)->utc();
-
         $patient = Patient::query()->find($patientId);
         if ($patient === null || ! $actor->belongsToBranch($patient->branch_id)) {
             throw new SchedulingException('That patient was not found in your branch.', 'patient_id');
         }
+
+        return $this->place(
+            $patient,
+            $doctorId,
+            $slotStart,
+            $visitType,
+            $allowSameDayRepeat,
+            $notes,
+            $now,
+            ['created_by' => $actor->id, 'source' => AppointmentSource::Staff],
+            'This patient already has an appointment with this doctor on that day.',
+            function (Appointment $appointment, Slot $slot) use ($patient, $visitType, $allowSameDayRepeat): void {
+                audit('appointment.created', $appointment, metadata: [
+                    'patient_id' => $patient->id,
+                    'doctor_id' => $appointment->doctor_id,
+                    'visit_type' => $visitType->value,
+                    'slot_start' => $slot->start->format('Y-m-d\TH:i:s\Z'),
+                    'same_day_repeat_override' => $allowSameDayRepeat,
+                ]);
+            },
+        );
+    }
+
+    /**
+     * A patient books for their own record on the patient portal. Same slots,
+     * same rules and the same `slot_lock` as Reception, so the two channels can
+     * never double-book a doctor. The visit is a follow-up when this patient
+     * already completed a consultation with this doctor. No same-day repeat
+     * override, and at most `hms.patient_portal.max_upcoming_online` upcoming
+     * online bookings per patient.
+     *
+     * @throws SchedulingException
+     */
+    public function bookOnline(PatientAccount $account, int $patientId, int $doctorId, CarbonInterface $slotStart, ?CarbonInterface $now = null): Appointment
+    {
+        // Ownership is checked here, not only in the controller: only an ACTIVE link counts.
+        if (! in_array($patientId, $account->ownedPatientIds(), true)) {
+            throw new SchedulingException('This booking is not available for your account.', 'patient_id', 403);
+        }
+
+        $patient = Patient::acrossBranches()->find($patientId);
+        if ($patient === null) {
+            throw new SchedulingException('This booking is not available for your account.', 'patient_id', 403);
+        }
+
+        $nowUtc = CarbonImmutable::instance($now ?? now())->utc();
+        $limit = max(1, (int) config('hms.patient_portal.max_upcoming_online', 3));
+        $upcoming = Appointment::acrossBranches()
+            ->where('patient_id', $patient->id)
+            ->where('source', AppointmentSource::PatientPortal->value)
+            ->where('status', AppointmentStatus::Booked->value)
+            ->where('slot_start', '>', $nowUtc)
+            ->count();
+        if ($upcoming >= $limit) {
+            throw new SchedulingException(
+                "You already have {$limit} upcoming appointments booked online. To change one, please call Reception.",
+                'slot_start',
+            );
+        }
+
+        $visitType = Encounter::acrossBranches()
+            ->where('patient_id', $patient->id)
+            ->where('doctor_id', $doctorId)
+            ->where('status', EncounterStatus::Completed->value)
+            ->exists() ? VisitType::FollowUp : VisitType::New;
+
+        return $this->place(
+            $patient,
+            $doctorId,
+            $slotStart,
+            $visitType,
+            false,
+            null,
+            $nowUtc,
+            ['created_by' => null, 'source' => AppointmentSource::PatientPortal, 'patient_account_id' => $account->id],
+            'You already have an appointment with this doctor on that day.',
+            function (Appointment $appointment, Slot $slot) use ($account, $patient, $visitType): void {
+                app(AuditLogger::class)->recordForPatient('appointment.created', $appointment, (int) $account->id, (int) $appointment->branch_id, [
+                    'patient_id' => (int) $patient->id,
+                    'doctor_id' => (int) $appointment->doctor_id,
+                    'visit_type' => $visitType->value,
+                    'slot_start' => $slot->start->format('Y-m-d\TH:i:s\Z'),
+                    'source' => AppointmentSource::PatientPortal->value,
+                ]);
+            },
+        );
+    }
+
+    /**
+     * The booking rules both channels share. The slot is re-validated here on
+     * the server, then guarded twice: an app-level check inside the transaction
+     * and the UNIQUE `slot_lock` index (a concurrent winner makes the insert fail,
+     * which is reported as "That slot was just taken").
+     *
+     * @param  array<string, mixed>  $authorship  created_by / source / patient_account_id
+     * @param  Closure(Appointment, Slot): void  $audit
+     *
+     * @throws SchedulingException
+     */
+    private function place(
+        Patient $patient,
+        int $doctorId,
+        CarbonInterface $slotStart,
+        VisitType $visitType,
+        bool $allowSameDayRepeat,
+        ?string $notes,
+        ?CarbonInterface $now,
+        array $authorship,
+        string $sameDayMessage,
+        Closure $audit,
+    ): Appointment {
+        $now = CarbonImmutable::instance($now ?? now())->utc();
+        $start = CarbonImmutable::instance($slotStart)->utc();
+
         if ($patient->merged_into_id !== null) {
             throw new SchedulingException('That patient record was merged into another record. Use the surviving record.', 'patient_id');
         }
@@ -81,18 +198,16 @@ class AppointmentService
         }
 
         try {
-            return DB::transaction(function () use ($actor, $patient, $doctor, $slot, $visitType, $allowSameDayRepeat, $notes, $branchId) {
+            return DB::transaction(function () use ($patient, $doctor, $slot, $visitType, $allowSameDayRepeat, $notes, $branchId, $authorship, $sameDayMessage, $audit) {
                 $lock = self::slotLock($doctor->id, $slot->start);
 
-                if (Appointment::query()->where('slot_lock', $lock)->exists()) {
+                // Every branch: the lock is unique per doctor wherever the booking was made.
+                if (Appointment::acrossBranches()->where('slot_lock', $lock)->exists()) {
                     throw SchedulingException::conflict();
                 }
 
                 if (! $allowSameDayRepeat && $this->hasActiveOnSameDay($patient->id, $doctor->id, $slot->start)) {
-                    throw new SchedulingException(
-                        'This patient already has an appointment with this doctor on that day.',
-                        'patient_id',
-                    );
+                    throw new SchedulingException($sameDayMessage, 'patient_id');
                 }
 
                 $appointment = Appointment::query()->create([
@@ -105,16 +220,10 @@ class AppointmentService
                     'status' => AppointmentStatus::Booked,
                     'slot_lock' => $lock,
                     'notes' => $notes !== null && trim($notes) !== '' ? trim($notes) : null,
-                    'created_by' => $actor->id,
+                    ...$authorship,
                 ]);
 
-                audit('appointment.created', $appointment, metadata: [
-                    'patient_id' => $patient->id,
-                    'doctor_id' => $doctor->id,
-                    'visit_type' => $visitType->value,
-                    'slot_start' => $slot->start->format('Y-m-d\TH:i:s\Z'),
-                    'same_day_repeat_override' => $allowSameDayRepeat,
-                ]);
+                $audit($appointment, $slot);
 
                 return $appointment;
             });
@@ -248,7 +357,7 @@ class AppointmentService
     {
         $day = SlotGenerator::localDay($slotStart);
 
-        return Appointment::query()
+        return Appointment::acrossBranches()
             ->where('patient_id', $patientId)
             ->where('doctor_id', $doctorId)
             ->whereNotNull('slot_lock')

@@ -2,6 +2,7 @@
 
 namespace App\Services\Audit;
 
+use App\Models\PatientAccount;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Auth\Events\Login;
@@ -15,6 +16,10 @@ use Illuminate\Events\Dispatcher;
  *
  * The attempted email is stored only as a salted hash (metadata.email_hash);
  * passwords and other credentials are never read.
+ *
+ * Patient portal sign-ins (guard `patient`) are not staff logins: they are
+ * recorded as patient_portal.signed_in / signed_out with user_id NULL and the
+ * account in metadata, so a patient account id is never read as a staff user id.
  */
 final class AuthEventAuditor
 {
@@ -30,6 +35,14 @@ final class AuthEventAuditor
 
     public function onLogin(Login $event): void
     {
+        if ($event->user instanceof PatientAccount) {
+            $this->audit->recordForPatient('patient_portal.signed_in', $event->user, (int) $event->user->id, metadata: [
+                'guard' => $event->guard,
+            ]);
+
+            return;
+        }
+
         $this->audit->record('auth.login', $this->userRef($event->user), metadata: [
             'guard' => $event->guard,
             'remember' => $event->remember,
@@ -38,6 +51,14 @@ final class AuthEventAuditor
 
     public function onLogout(Logout $event): void
     {
+        if ($event->user instanceof PatientAccount) {
+            $this->audit->recordForPatient('patient_portal.signed_out', $event->user, (int) $event->user->id, metadata: [
+                'guard' => $event->guard,
+            ]);
+
+            return;
+        }
+
         $this->audit->record('auth.logout', $this->userRef($event->user), metadata: [
             'guard' => $event->guard,
         ], userId: $this->userId($event->user));

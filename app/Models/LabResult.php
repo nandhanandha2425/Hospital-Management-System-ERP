@@ -20,8 +20,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * - `entered` rows may only move to `approved` (approver stamped and NOT the
  *   entrant) or `returned` (returner and reason stamped). Value, unit, range,
  *   flag, entrant and version never change.
- * - `approved` rows are immutable except the controlled flip to `superseded`,
- *   allowed only when a newer version of the same item is already approved.
+ * - `approved` rows are immutable except two controlled changes: the one-time
+ *   release to the patient (`released_by` and `released_at` stamped together,
+ *   never changed afterwards), and the flip to `superseded`, allowed only when
+ *   a newer version of the same item is already approved. A row can carry a
+ *   release only while approved; superseded rows keep it as history.
  * - `returned` and `superseded` rows are frozen.
  * - No row is ever deleted.
  *
@@ -43,6 +46,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable $entered_at
  * @property int|null $approved_by
  * @property CarbonImmutable|null $approved_at
+ * @property int|null $released_by
+ * @property CarbonImmutable|null $released_at
  * @property int|null $returned_by
  * @property CarbonImmutable|null $returned_at
  * @property string|null $return_reason
@@ -67,6 +72,8 @@ class LabResult extends Model
         'entered_at',
         'approved_by',
         'approved_at',
+        'released_by',
+        'released_at',
         'returned_by',
         'returned_at',
         'return_reason',
@@ -81,6 +88,7 @@ class LabResult extends Model
             'version' => 'integer',
             'entered_at' => 'immutable_datetime',
             'approved_at' => 'immutable_datetime',
+            'released_at' => 'immutable_datetime',
             'returned_at' => 'immutable_datetime',
         ];
     }
@@ -90,11 +98,18 @@ class LabResult extends Model
         'status', 'approved_by', 'approved_at', 'returned_by', 'returned_at', 'return_reason', 'updated_at',
     ];
 
+    /** Columns the one-time release to the patient stamps on an approved row. */
+    private const RELEASE_COLUMNS = ['released_by', 'released_at', 'updated_at'];
+
     protected static function booted(): void
     {
         static::creating(function (LabResult $result) {
             if ($result->status === LabResultStatus::Approved) {
                 self::assertDistinctApprover($result);
+            }
+
+            if ($result->released_by !== null || $result->released_at !== null) {
+                self::assertCompleteRelease($result);
             }
         });
 
@@ -104,7 +119,9 @@ class LabResult extends Model
 
             match ($from) {
                 LabResultStatus::Entered->value => self::guardDecision($result, $to),
-                LabResultStatus::Approved->value => self::guardSupersede($result, $to),
+                LabResultStatus::Approved->value => $to === LabResultStatus::Approved->value
+                    ? self::guardRelease($result)
+                    : self::guardSupersede($result, $to),
                 default => throw ImmutableLabResultException::frozen($from),
             };
         });
@@ -137,6 +154,31 @@ class LabResult extends Model
         }
 
         throw ImmutableLabResultException::transition(LabResultStatus::Entered->value, $to);
+    }
+
+    /** The only change to a row that stays approved: stamping the release, once. */
+    private static function guardRelease(LabResult $result): void
+    {
+        $other = array_diff(array_keys($result->getDirty()), self::RELEASE_COLUMNS);
+        $alreadyReleased = $result->getRawOriginal('released_by') !== null || $result->getRawOriginal('released_at') !== null;
+
+        if ($other !== [] || $alreadyReleased) {
+            throw ImmutableLabResultException::frozen(LabResultStatus::Approved->value);
+        }
+
+        self::assertCompleteRelease($result);
+    }
+
+    /** A release names who and when, and only an approved result can carry one. */
+    private static function assertCompleteRelease(LabResult $result): void
+    {
+        if ($result->status !== LabResultStatus::Approved) {
+            throw ImmutableLabResultException::releaseNotApproved();
+        }
+
+        if ($result->released_by === null || $result->released_at === null) {
+            throw ImmutableLabResultException::incompleteRelease();
+        }
     }
 
     private static function guardSupersede(LabResult $result, string $to): void
@@ -173,6 +215,12 @@ class LabResult extends Model
         return $this->status === LabResultStatus::Approved;
     }
 
+    /** Released to the patient portal by the treating doctor (approved rows only). */
+    public function isReleased(): bool
+    {
+        return $this->isApproved() && $this->released_at !== null;
+    }
+
     /** @return BelongsTo<LabOrderItem, $this> */
     public function item(): BelongsTo
     {
@@ -189,6 +237,12 @@ class LabResult extends Model
     public function approver(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function releaser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'released_by');
     }
 
     /** @return BelongsTo<User, $this> */

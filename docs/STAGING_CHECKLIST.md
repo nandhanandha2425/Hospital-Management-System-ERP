@@ -47,6 +47,8 @@ Create it by hand on the host. Never commit it, never paste it into chat. Genera
 | `LOG_LEVEL` | `warning` | Logs must not hold patient data; keep them quiet. |
 | `MAIL_MAILER` | `log` | The app sends no mail yet. |
 | `HMS_ENFORCE_TWO_FACTOR` | **leave unset** | Setting it `false` turns 2FA off outside production. Never set it on staging. |
+| `HMS_SMS_DRIVER` | `fake` | Patient portal sign-in codes are written to `storage/app/private/fake-sms/outbox.jsonl` on the host, never sent. The `/dev/sms` page does not exist on staging. Production refuses `fake`: it needs a DLT-registered provider (`docs/patient-portal.md`). |
+| `HMS_PORTAL_HELP_PHONE` `HMS_PORTAL_HELP_HOURS` | the hospital's help desk | Shown to patients under "Need help?". |
 
 Create the writable folders once: `storage/app/audit-exports`, `storage/framework/{cache/data,sessions,views}`,
 `storage/logs`, `bootstrap/cache`.
@@ -119,6 +121,12 @@ Use a private window. Write the result next to each line.
 10. [ ] Admin: Daily reports. Today's visits, admissions, bed moves and discharges include steps 5 to 9, and no patient name appears.
 11. [ ] Try the filters: Yesterday, a branch, a future end date (refused with a message).
 11a. [ ] Billing: log in as the billing user and open Daily reports. Only the Payments and refunds table shows (no visits, admissions or beds). As receptionist, doctor or nurse the sidebar has no Daily reports link and typing `/reports` shows 403.
+**Patient portal (use a synthetic mobile number such as 90000 12345)**
+11b. [ ] On a phone, open `/patient/sign-in`, enter the number and tap **Send code**. Read the code over SSH with `tail -1 storage/app/private/fake-sms/outbox.jsonl` (the number shows masked). Sign up with a synthetic name. The dashboard shows a UHID under My profile.
+11c. [ ] Tap **Book an appointment**, pick a doctor and the first time, confirm. Reception's OPD desk (on the day) or Appointments list shows it with an **Online** tag; checking in issues a token that the patient's dashboard then shows.
+11d. [ ] Sign up again with another number and the name and date of birth of an existing synthetic patient. The patient sees "We are confirming your details", and Reception's **Online sign-ups** lists it. Link it; the patient now sees that record.
+11e. [ ] Sign out, then press Back: the sign-in page shows, not the previous pages. `/dev/sms` returns 404.
+11f. [ ] Lab release: for a portal patient's test, the technician enters a result and a senior technician approves it. The patient's **Reports & prescriptions** still shows no report, and the report link opens "not found". The treating doctor opens **Lab results**, presses **Release to patient** and confirms; the patient now sees and opens the report. Another patient's account opening the same link gets "not found".
 12. [ ] `php artisan restore:verify --expect-data` passes (records present and linked, audit chain intact).
 13. [ ] `storage/logs/` has no new errors and no patient names.
 

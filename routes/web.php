@@ -20,5 +20,6 @@ Route::get('dashboard', function (Request $request, HomeRedirector $home) {
 })->middleware(['auth', 'verified'])->name('dashboard');
 
 require __DIR__.'/hms.php';
+require __DIR__.'/patient-portal.php';
 require __DIR__.'/settings.php';
 require __DIR__.'/auth.php';

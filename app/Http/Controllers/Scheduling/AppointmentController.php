@@ -284,6 +284,8 @@ class AppointmentController extends Controller
             'visit_type' => $a->visit_type->value,
             'status' => $a->status->value,
             'is_overdue' => AppointmentService::isOverdue($a),
+            // Booked by the patient on the patient portal: Reception sees an "Online" pill.
+            'booked_online' => $a->bookedOnline(),
         ];
     }
 

@@ -5,6 +5,7 @@ namespace App\Services\Lab;
 use App\Enums\LabItemStatus;
 use App\Enums\LabResultStatus;
 use App\Models\Encounter;
+use App\Models\LabOrder;
 use App\Models\LabOrderItem;
 use App\Models\LabResult;
 use App\Models\LabTest;
@@ -15,8 +16,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Lab results: entry, two-person approval, return, amendment, and the
- * clinician/technician read side (docs/lab-results.md, docs/phase2-contract.md).
+ * Lab results: entry, two-person approval, return, amendment, release to the
+ * patient, and the clinician/technician read side (docs/lab-results.md,
+ * docs/phase2-contract.md).
  *
  * Safety rules enforced HERE (controllers and policies only pre-check):
  * - Every write locks the item row first, then the result row, inside one
@@ -26,6 +28,9 @@ use Illuminate\Validation\ValidationException;
  *   their own entry, whatever their permissions or the request says.
  * - The flag, unit and reference range come from the test catalogue, never
  *   from the request.
+ * - Approval shows a result to doctors only. The patient portal shows it only
+ *   after the treating doctor releases that exact version (release()); a
+ *   correction is a new version and needs its own release.
  * - Audit metadata holds ids, versions and user ids only. Result values and
  *   patient details are never logged or audited.
  */
@@ -204,6 +209,98 @@ class ResultService
     }
 
     /**
+     * Release the current approved version to the patient portal. Approval
+     * alone never shows a result to the patient, critical results included.
+     *
+     * - Only the treating doctor: holds `lab.results.release`, works at the
+     *   result's branch, and ordered the test or is the doctor of that visit.
+     *   Checked on the locked rows; nothing in the request is read.
+     * - Only the current approved version, and not while a correction of it
+     *   waits for approval.
+     * - Stamped once with who and when. Releasing it again changes nothing.
+     */
+    public function release(LabResult $result, User $by): LabResult
+    {
+        $this->assertHolds($by, 'lab.results.release', (int) $result->branch_id);
+
+        return DB::transaction(function () use ($result, $by) {
+            $item = $this->lockItem((int) $result->lab_order_item_id, $by);
+            $locked = $this->lockResult($result, $by);
+            $order = LabOrder::acrossBranches()->whereKey($item->lab_order_id)->firstOrFail();
+
+            if (! self::isTreatingDoctor($by, $order)) {
+                throw new AuthorizationException('Only the treating doctor can release this result to the patient.');
+            }
+
+            if ($locked->status !== LabResultStatus::Approved) {
+                throw LabResultConflict::notReleasable();
+            }
+
+            if ($locked->released_at !== null) {
+                return $locked;
+            }
+
+            if ($item->status !== LabItemStatus::Approved) {
+                throw LabResultConflict::correctionPending();
+            }
+
+            $locked->forceFill(['released_by' => $by->id, 'released_at' => now()])->save();
+
+            // Releasing it means the ordering doctor has seen it: it leaves "Results ready".
+            if ((int) $order->ordered_by === (int) $by->id && $item->doctor_viewed_at === null) {
+                $item->forceFill(['doctor_viewed_at' => now()])->save();
+            }
+
+            audit('lab.result.released', $locked, null, [
+                'lab_order_item_id' => $item->id,
+                'lab_order_id' => $item->lab_order_id,
+                'version' => $locked->version,
+                'approved_by' => $locked->approved_by,
+                'released_by' => $by->id,
+            ]);
+
+            return $locked;
+        });
+    }
+
+    /**
+     * The treating doctor of a lab order: the doctor who ordered it, or the
+     * doctor of that visit. Today they are the same person, because only the
+     * visit's own doctor can order tests (LabOrderPolicy::order).
+     */
+    public static function isTreatingDoctor(User $user, LabOrder $order): bool
+    {
+        if (! $user->hasRole('doctor')) {
+            return false;
+        }
+
+        $id = (int) $user->getKey();
+        if ((int) $order->ordered_by === $id) {
+            return true;
+        }
+
+        $visitDoctor = $order->relationLoaded('encounter')
+            ? $order->encounter?->doctor_id
+            : Encounter::acrossBranches()->whereKey($order->encounter_id)->value('doctor_id');
+
+        return (int) $visitDoctor === $id;
+    }
+
+    /**
+     * Whether the Release button applies: this user may release this version
+     * now. Only drives the screen; release() re-checks everything on locked rows.
+     */
+    public static function canRelease(User $user, LabOrderItem $item, LabResult $result): bool
+    {
+        return $result->status === LabResultStatus::Approved
+            && $result->released_at === null
+            && $item->status === LabItemStatus::Approved
+            && $user->hasPermission('lab.results.release')
+            && $user->belongsToBranch((int) $result->branch_id)
+            && self::isTreatingDoctor($user, $item->order);
+    }
+
+    /**
      * Results for an encounter's lab items. Clinicians get ONLY the current
      * approved version of each item; lab staff get every version with names.
      *
@@ -216,7 +313,7 @@ class ResultService
         $items = LabOrderItem::query()
             ->where('branch_id', $encounter->branch_id)
             ->whereHas('order', fn ($q) => $q->where('encounter_id', $encounter->id))
-            ->with(['order.orderer', 'results.enterer', 'results.approver', 'results.returner'])
+            ->with(['order.orderer', 'order.encounter:id,doctor_id', 'results.enterer', 'results.approver', 'results.releaser', 'results.returner'])
             ->orderBy('id')
             ->get();
 
@@ -225,7 +322,7 @@ class ResultService
 
             return [
                 'view' => 'clinician',
-                'results' => $visible->map(fn (LabOrderItem $i) => $this->presenter->clinicianItem($i, $this->currentApproved($i)))->values()->all(),
+                'results' => $visible->map(fn (LabOrderItem $i) => $this->presenter->clinicianItem($i, $this->currentApproved($i), $viewer))->values()->all(),
                 'pending_count' => $items->filter(fn (LabOrderItem $i) => $i->status !== LabItemStatus::Cancelled && $this->currentApproved($i) === null)->count(),
             ];
         }

@@ -6,12 +6,14 @@ use App\Enums\LabFlag;
 use App\Enums\LabResultStatus;
 use App\Models\LabOrderItem;
 use App\Models\LabResult;
+use App\Models\User;
 use App\Services\Consultations\ClinicalPresenter;
 
 /**
  * Shapes lab items and result versions into page/JSON props. Ids are opaque
  * strings; times are ISO-8601. The clinician shape takes ONE approved
- * version; never pass it anything else.
+ * version; never pass it anything else. `released_*` says whether and by whom
+ * that version was released to the patient portal.
  */
 final class ResultPresenter
 {
@@ -33,18 +35,28 @@ final class ResultPresenter
         return in_array($flag, [LabFlag::CriticalLow, LabFlag::CriticalHigh], true);
     }
 
-    /** @return array<string, mixed> */
-    public function clinicianItem(LabOrderItem $item, LabResult $approved): array
+    /**
+     * The doctor's view of one approved version. With a viewer, it also says
+     * whether that viewer may release it to the patient now (the button).
+     *
+     * @return array<string, mixed>
+     */
+    public function clinicianItem(LabOrderItem $item, LabResult $approved, ?User $viewer = null): array
     {
         if ($approved->status !== LabResultStatus::Approved) {
             throw new \LogicException('Clinicians may only be shown approved results.');
         }
+
+        $canRelease = $viewer !== null && ResultService::canRelease($viewer, $item, $approved);
 
         return [
             ...$this->itemBrief($item),
             'correction_pending' => $item->results->contains(fn (LabResult $r) => $r->status === LabResultStatus::Entered),
             'viewed' => $item->doctor_viewed_at !== null,
             'result' => $this->version($approved),
+            'released' => $approved->released_at !== null,
+            'can_release' => $canRelease,
+            'release_url' => $canRelease ? route('lab.results.release', $approved, false) : null,
         ];
     }
 
@@ -94,6 +106,8 @@ final class ResultPresenter
             'entered_at' => ClinicalPresenter::iso($result->entered_at),
             'approved_by' => $result->approver?->name,
             'approved_at' => ClinicalPresenter::iso($result->approved_at),
+            'released_by' => $result->released_by !== null ? $result->releaser?->name : null,
+            'released_at' => ClinicalPresenter::iso($result->released_at),
             'returned_by' => $result->returner?->name,
             'returned_at' => ClinicalPresenter::iso($result->returned_at),
             'return_reason' => $result->return_reason,

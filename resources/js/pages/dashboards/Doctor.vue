@@ -13,6 +13,8 @@ defineProps<{
         next: { token: string; patient: string | null; waiting_minutes: number } | null;
         /** Lab results workstream: approved results on your orders you have not opened yet. */
         results_ready?: number;
+        /** Approved results of your patients not yet released to their online account. */
+        results_to_release?: number;
     };
 }>();
 </script>
@@ -21,6 +23,7 @@ defineProps<{
     <DashboardPlaceholder title="Doctor" href="/dashboards/doctor" description="Your OPD queue and consultations">
         <ul class="mt-4 flex flex-wrap gap-3">
             <li><QuickLink primary href="/opd/queue">Open my queue</QuickLink></li>
+            <li><QuickLink href="/lab-results/mine">Lab results</QuickLink></li>
             <li><QuickLink href="/appointments">View appointments</QuickLink></li>
         </ul>
 
@@ -29,7 +32,13 @@ defineProps<{
             <StatCard label="Waiting" :value="stats.waiting" href="/opd/queue" />
             <StatCard label="In consultation" :value="stats.in_consult" href="/opd/queue" />
             <StatCard label="Completed" :value="stats.completed" />
-            <StatCard v-if="stats.results_ready !== undefined" label="Results ready" :value="stats.results_ready" href="/opd/queue" />
+            <StatCard v-if="stats.results_ready !== undefined" label="Results ready" :value="stats.results_ready" href="/lab-results/mine" />
+            <StatCard
+                v-if="stats.results_to_release !== undefined"
+                label="To release to patients"
+                :value="stats.results_to_release"
+                href="/lab-results/mine"
+            />
         </div>
 
         <section class="mt-6 max-w-xl rounded-lg border p-4" aria-labelledby="next-heading">

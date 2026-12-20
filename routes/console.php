@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\PatientLoginCode;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -14,3 +15,6 @@ Schedule::command('audit:export')->dailyAt('01:45');
 
 // Scheduling: mark booked appointments no-show after slot end + grace (config hms.no_show_grace_minutes).
 Schedule::command('appointments:mark-no-shows')->everyFifteenMinutes()->withoutOverlapping();
+
+// Patient portal: delete one-time sign-in codes (hashed) older than a day.
+Schedule::command('model:prune', ['--model' => [PatientLoginCode::class]])->daily();
