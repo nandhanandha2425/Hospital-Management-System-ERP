@@ -13,7 +13,7 @@ item received --enter (lab.results.enter)--> result v1 `entered`, item `entered`
   --approve (lab.results.approve, NOT the entrant)--> result `approved`, item `approved` (doctor can see it)
   --return  (lab.results.approve, NOT the entrant, reason)--> result `returned`, item back to `received`
                                                               (re-entry inserts the NEXT version; the returned one stays as history)
-approved --release (lab.results.release, the treating doctor only)--> released_by/released_at stamped: the patient portal shows it
+approved --release (lab.results.release, the treating doctor or the assigned covering doctor)--> released_by/released_at stamped: the patient portal shows it
 approved --amend (lab.results.enter, reason)--> v(N+1) `entered`, item `entered`; doctors still see vN
   --approve--> v(N+1) `approved`, vN `superseded`, item `approved`, doctor_viewed_at reset (shows as new again);
                the patient no longer sees vN, and sees v(N+1) only after the doctor releases it
@@ -23,14 +23,18 @@ approved --amend (lab.results.enter, reason)--> v(N+1) `entered`, item `entered`
 ## Release to the patient
 
 Approval and release are separate actions. A second lab technician's approval shows a result to doctors.
-The patient portal shows it only after the **treating doctor** presses **Release to patient**
+The patient portal shows it only after the **treating doctor** or **covering doctor** presses **Release to patient**
 (`ResultService::release()`), on the doctor's **Lab results** page (`lab.results.mine`), the consultation's
 lab panel or the result page.
 
-- **Who:** a user holding `lab.results.release` (the `doctor` role only), at the result's branch, who ordered the
-  test or is the doctor of that visit (`ResultService::isTreatingDoctor`; today the same person, because only the
-  visit's doctor can order). Another doctor, lab staff, nurses, reception, billing and admin get 403; another
-  branch gets 404. Nothing in the request is read: `released_by` or `released_at` sent by a client are ignored.
+- **Who:** an active doctor in the order's branch with the release permission. The treating doctor is the
+  clinician who ordered the test or led the visit. An administrator can also name a covering doctor for one
+  order. The service reads the assignment from the locked order. It uses the signed in clinician as the releaser.
+- **Coverage:** open **Administration → Lab release coverage**. Choose the order from the list or find it by
+  order number, then assign an eligible covering doctor. The assignment expires after 24 hours. You can
+  replace or revoke it sooner. The covering doctor sees the order in **Lab results** while the assignment is active.
+  Administrators can manage assignments within their branches and cannot assign themselves.
+  The audit trail records assignment, revocation and covering releases.
 - **What:** only the current `approved` version, and not while a correction of it waits for approval (409 with
   "The lab is correcting this result..."). Entered, returned and superseded versions answer 409.
 - **Critical results** follow the same rule. The confirmation asks the doctor to make sure the patient has been
@@ -88,7 +92,7 @@ plain decimals (up to 4 decimals). Bounds are inclusive and checked critical-fir
 | Lab staff (`lab.results.enter` or `.approve`, not a doctor) | Every version with entrant, approver, returner, reasons. |
 | Nurse, reception, billing, pharmacist, admin | 403 (no `lab.results.view`). |
 | Another branch | 404. |
-| Patient (portal) | Their own results only, after the treating doctor released them (see above). While a released result is being corrected: the test name and "Being updated", no values, no printing. Never comments or correction reasons. Staff routes are closed to patient sessions. |
+| Patient (portal) | Their own results only, after the treating or covering doctor releases them (see above). While a released result is being corrected: the test name and "Being updated", no values, no printing. Never comments or correction reasons. Staff routes are closed to patient sessions. |
 
 Opening `lab.results.show` is audited as `lab.result.viewed` for every viewer. When the ordering doctor opens an
 approved result, `lab_order_items.doctor_viewed_at` is set; the doctor dashboard's "Results ready" counts approved
@@ -120,7 +124,9 @@ Result values, flags, comments and patient details are never written to audit me
 | `lab.results.approve` | POST `{result}/approve` | `lab.results.approve` + not the entrant |
 | `lab.results.return` | POST `{result}/return` | `lab.results.approve` + not the entrant |
 | `lab.results.mine` | GET `mine` | `lab.results.release` (the doctor's results to release) |
-| `lab.results.release` | POST `{result}/release` | `lab.results.release` + the treating doctor |
+| `lab.results.release` | POST `{result}/release` | `lab.results.release` + the treating or covering doctor |
+| `lab.results.coverage.index` | GET `coverage` | `lab.results.coverage.manage` |
+| `lab.results.coverage.update` / `lab.results.coverage.destroy` | PUT / DELETE `coverage/{order}` | `lab.results.coverage.manage` + order branch |
 | `lab.results.for-encounter` | GET `encounters/{encounter}` (JSON) | `lab.results.view` |
 | `lab.results.show` | GET `items/{item}` | `lab.results.view` |
 

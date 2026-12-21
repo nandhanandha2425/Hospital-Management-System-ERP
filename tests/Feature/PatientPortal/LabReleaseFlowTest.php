@@ -333,3 +333,112 @@ it('names the latest earlier release when a result is corrected twice', function
         ->assertSeeText('Corrected result. It replaces the result released to you on '.labFlowTime($v2->released_at).'.')
         ->assertDontSeeText(labFlowTime($v1->released_at));
 });
+
+it('lets a named covering doctor release only the assigned order and exposes it only to its linked patient', function () {
+    $admin = F::user('admin');
+    $cover = F::doctor();
+    $otherDoctor = F::doctor();
+    $otherOrder = LabOrder::factory()->create([
+        'branch_id' => $this->order->branch_id,
+        'encounter_id' => $this->encounter->id,
+        'patient_id' => $this->order->patient_id,
+        'consultation_id' => $this->order->consultation_id,
+        'ordered_by' => $this->doctor->id,
+    ]);
+    asStaff($this->tech);
+    $this->post(route('lab.results.store', $this->item), ['value' => '10.5'])->assertRedirect();
+
+    $result = LabResult::query()->where('lab_order_item_id', $this->item->id)->sole();
+    $otherItem = LabOrderItem::factory()->status(LabItemStatus::Received)->create([
+        'branch_id' => $this->order->branch_id, 'lab_order_id' => $otherOrder->id,
+        'lab_test_id' => $this->item->lab_test_id, 'test_name' => $this->item->test_name,
+    ]);
+    $this->post(route('lab.results.store', $otherItem), ['value' => '11.5'])->assertRedirect();
+    $otherResult = LabResult::query()->where('lab_order_item_id', $otherItem->id)->sole();
+
+    asStaff($this->senior);
+    $this->post(route('lab.results.approve', $result))->assertRedirect();
+    $this->post(route('lab.results.approve', $otherResult))->assertRedirect();
+
+    asStaff($cover);
+    $this->post(route('lab.results.release', $result))->assertForbidden();
+    $this->put(route('lab.results.coverage.update', $this->order), ['doctor_id' => $cover->id])->assertForbidden();
+
+    asStaff($admin);
+    $coverage = route('lab.results.coverage.index', ['order_id' => $this->order->id]);
+    $this->get($coverage)->assertInertia(fn (Assert $page) => $page
+        ->component('hms/admin/LabReleaseCoverage')->has('orders', 1)
+        ->where('orders.0.id', (string) $this->order->id)
+        ->missing('orders.0.results')->missing('orders.0.patient'));
+    $this->from($coverage)->put(route('lab.results.coverage.update', $this->order), ['doctor_id' => $cover->id])
+        ->assertSessionHasNoErrors()->assertRedirect($coverage);
+    $this->post(route('lab.results.release', $result))->assertForbidden();
+
+    asStaff($otherDoctor);
+    $this->post(route('lab.results.release', $result), ['released_by' => $cover->id])->assertForbidden();
+
+    asStaff($cover);
+    $this->get(route('lab.results.mine'))->assertInertia(fn (Assert $page) => $page
+        ->has('to_release', 1)->where('to_release.0.result.id', (string) $result->id)->where('to_release.0.can_release', true));
+    $this->post(route('lab.results.release', $otherResult))->assertForbidden();
+    $this->post(route('lab.results.release', $result), ['released_by' => $this->doctor->id])->assertSessionHasNoErrors();
+    $this->post(route('lab.results.release', $result))->assertSessionHasNoErrors();
+
+    expect($result->fresh()->released_by)->toBe($cover->id)
+        ->and($otherResult->fresh()->released_at)->toBeNull()
+        ->and($this->item->fresh()->doctor_viewed_at)->toBeNull();
+    $assignment = AuditLog::query()->where('action', 'lab.release_coverage.assigned')->sole();
+    $released = AuditLog::query()->where('action', 'lab.result.released')->sole();
+    expect($assignment->user_id)->toBe($admin->id)
+        ->and($assignment->metadata['covering_doctor_id'])->toBe($cover->id)
+        ->and($released->user_id)->toBe($cover->id)
+        ->and($released->metadata['covering_doctor'])->toBeTrue();
+    $this->artisan('audit:verify')->assertSuccessful();
+
+    $this->signInAs($this->meera);
+    $this->get('/patient/records/lab-reports/'.$this->order->id)->assertOk()->assertSee('10.5');
+    $this->signInAs($this->deepak);
+    $this->get('/patient/records/lab-reports/'.$this->order->id)->assertNotFound();
+});
+
+it('denies coverage across branches or for ineligible staff and blocks release after revocation or expiry', function () {
+    $admin = User::factory()->withRoles('admin', 'doctor')->inBranch($this->branch)->create();
+    $outside = F::branch('BR2');
+    $outsideDoctor = F::doctor($outside);
+    $outsideAdmin = F::user('admin', $outside);
+    $inactive = User::factory()->withRoles('doctor')->inBranch($this->branch)->inactive()->create();
+    $cover = F::doctor();
+
+    asStaff($this->tech);
+    $this->post(route('lab.results.store', $this->item), ['value' => '10.5'])->assertRedirect();
+    $result = LabResult::query()->where('lab_order_item_id', $this->item->id)->sole();
+    asStaff($this->senior);
+    $this->post(route('lab.results.approve', $result))->assertRedirect();
+
+    $update = route('lab.results.coverage.update', $this->order);
+    asStaff($outsideAdmin);
+    $this->put($update, ['doctor_id' => $outsideDoctor->id])->assertNotFound();
+    $this->get(route('lab.results.coverage.index', ['order_id' => $this->order->id]))
+        ->assertInertia(fn (Assert $page) => $page->has('orders', 0));
+    asStaff($admin);
+    foreach ([$outsideDoctor, $inactive, $this->tech, $admin, $this->doctor] as $ineligible) {
+        $this->putJson($update, ['doctor_id' => $ineligible->id])->assertUnprocessable()->assertJsonValidationErrors('doctor_id');
+    }
+    $this->put($update, ['doctor_id' => $cover->id])->assertSessionHasNoErrors();
+    $this->delete(route('lab.results.coverage.destroy', $this->order))->assertSessionHasNoErrors();
+    expect(AuditLog::query()->where('action', 'lab.release_coverage.revoked')->sole()->metadata['previous_doctor_id'])->toBe($cover->id);
+
+    asStaff($cover);
+    $this->post(route('lab.results.release', $result))->assertForbidden();
+    asStaff($admin);
+    $this->put($update, ['doctor_id' => $cover->id])->assertSessionHasNoErrors();
+
+    $this->travel(24)->hours();
+    asStaff($cover);
+    $this->get(route('lab.results.mine'))->assertInertia(fn (Assert $page) => $page->has('to_release', 0));
+    $this->post(route('lab.results.release', $result))->assertForbidden();
+    expect($result->fresh()->released_at)->toBeNull();
+    asStaff($this->doctor);
+    $this->post(route('lab.results.release', $result))->assertSessionHasNoErrors();
+    expect($result->fresh()->released_by)->toBe($this->doctor->id);
+});

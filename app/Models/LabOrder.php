@@ -30,6 +30,8 @@ class LabOrder extends Model
     {
         return [
             'priority' => LabPriority::class,
+            'release_covering_doctor_id' => 'integer',
+            'release_coverage_until' => 'immutable_datetime',
         ];
     }
 
@@ -55,6 +57,12 @@ class LabOrder extends Model
     public function orderer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'ordered_by');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function releaseCoveringDoctor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'release_covering_doctor_id');
     }
 
     /** @return HasMany<LabOrderItem, $this> */

@@ -12,14 +12,23 @@ export default {
     theme: {
         extend: {
             fontFamily: {
-                sans: ['Instrument Sans', ...defaultTheme.fontFamily.sans],
+                sans: ['Jost', ...defaultTheme.fontFamily.sans],
+                display: ['Cormorant Garamond', 'Iowan Old Style', 'Georgia', 'serif'],
             },
             borderRadius: {
                 lg: 'var(--radius)',
                 md: 'calc(var(--radius) - 2px)',
                 sm: 'calc(var(--radius) - 4px)',
             },
+            boxShadow: {
+                card: '0 1px 2px hsl(155 18% 11% / 0.05), 0 14px 34px -14px hsl(155 18% 11% / 0.16)',
+                lift: '0 2px 4px hsl(155 18% 11% / 0.06), 0 24px 48px -18px hsl(155 18% 11% / 0.28)',
+            },
             colors: {
+                gold: {
+                    DEFAULT: 'hsl(var(--gold))',
+                    soft: 'hsl(var(--gold-soft))',
+                },
                 background: 'hsl(var(--background))',
                 foreground: 'hsl(var(--foreground))',
                 card: {
