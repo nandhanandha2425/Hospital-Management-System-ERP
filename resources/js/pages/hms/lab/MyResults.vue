@@ -12,7 +12,7 @@ import { AlertOctagon, History, PencilLine, RefreshCw, UserCheck } from 'lucide-
 import { ref } from 'vue';
 
 /**
- * The treating doctor's lab results: approved results of their patients. A result reaches the
+ * Approved results for the treating doctor and assigned covering doctor. A result reaches the
  * patient's online account only after the doctor releases it here (or on the result page).
  */
 const props = defineProps<{
@@ -38,7 +38,7 @@ function onReleased(row: InboxRow) {
 <template>
     <HmsPage
         title="Lab results"
-        description="Approved results of your patients. A patient sees a result online only after you release it."
+        description="Approved results for your patients and orders you are covering. Release a result to share it with the patient."
         :breadcrumbs="props.breadcrumbs"
         :notice="notice"
     >

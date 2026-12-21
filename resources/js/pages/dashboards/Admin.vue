@@ -21,6 +21,7 @@ defineProps<{
         <ul class="mt-4 flex flex-wrap gap-3">
             <li><QuickLink primary :href="route('admin.users.index')">Manage staff accounts</QuickLink></li>
             <li><QuickLink href="/admin/doctor-schedules">Manage doctor schedules</QuickLink></li>
+            <li><QuickLink :href="route('lab.results.coverage.index')">Lab release coverage</QuickLink></li>
         </ul>
 
         <h2 class="mt-8 text-sm font-medium text-muted-foreground">Accounts and security</h2>

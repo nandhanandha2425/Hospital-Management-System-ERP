@@ -70,7 +70,8 @@ return [
         'lab.results.view' => 'View lab results',
         'lab.results.enter' => 'Enter lab results',
         'lab.results.approve' => 'Approve lab results (never one you entered)',
-        'lab.results.release' => 'Release approved lab results to the patient portal (treating doctor only)',
+        'lab.results.release' => 'Release approved lab results to the patient portal',
+        'lab.results.coverage.manage' => 'Assign temporary patient release coverage for a lab order',
 
         // Pharmacy
         'pharmacy.stock.view' => 'View pharmacy stock',
@@ -181,7 +182,7 @@ return [
             'label' => 'Administrator',
             'home' => 'dashboard.admin',
             'permissions' => [
-                'users.manage',
+                'users.manage', 'lab.results.coverage.manage',
                 'audit.view',
                 'reports.view', 'reports.payments.view',
                 'billing.refunds.approve', 'billing.prices.manage',

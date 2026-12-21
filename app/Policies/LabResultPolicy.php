@@ -42,8 +42,8 @@ class LabResultPolicy extends BasePolicy
     }
 
     /**
-     * Release to the patient portal: the treating doctor of that order, in the
-     * branch. The result's state (approved, no correction waiting) is checked
+     * Release to the patient portal: the treating or covering doctor of that order.
+     * The result's state (approved, no correction waiting) is checked
      * by ResultService on the locked rows and answers 409, not 403.
      */
     public function release(User $user, LabResult $result): bool
@@ -55,7 +55,7 @@ class LabResultPolicy extends BasePolicy
         $orderId = LabOrderItem::acrossBranches()->whereKey($result->lab_order_item_id)->value('lab_order_id');
         $order = $orderId !== null ? LabOrder::acrossBranches()->find($orderId) : null;
 
-        return $order !== null && ResultService::isTreatingDoctor($user, $order);
+        return $order !== null && ResultService::mayReleaseForOrder($user, $order);
     }
 
     /** The doctor's results inbox (results of their own patients). */

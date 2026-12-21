@@ -12,7 +12,7 @@ import { ref } from 'vue';
 /**
  * Release one approved result to the patient's online account (docs/lab-results.md).
  * Approval by the lab shows a result to doctors only; the patient sees it after this step.
- * The button shows only for the treating doctor (`can_release`); the server re-checks everything.
+ * The button shows for the treating or covering doctor (`can_release`); the server re-checks everything.
  * `@released` is a callback prop, not an emitted event: on the doctor's list the released row moves
  * to another section, which unmounts this component before the visit's success callback runs.
  */
@@ -56,7 +56,9 @@ function release() {
                 <span v-if="item.correction_pending" class="text-muted-foreground">
                     The lab is correcting this result. You can release it after the correction is approved.
                 </span>
-                <span v-else-if="!item.can_release" class="text-muted-foreground">Only the treating doctor can release it.</span>
+                <span v-else-if="!item.can_release" class="text-muted-foreground"
+                    >The treating doctor or an assigned covering doctor can release it.</span
+                >
             </p>
             <div v-if="item.can_release">
                 <Button type="button" :class="touchButton" :disabled="busy" @click="open = true">

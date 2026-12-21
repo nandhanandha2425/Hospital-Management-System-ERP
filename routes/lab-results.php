@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Lab\ResultApprovalController;
+use App\Http\Controllers\Lab\ResultCoverageController;
 use App\Http\Controllers\Lab\ResultEntryController;
 use App\Http\Controllers\Lab\ResultReleaseController;
 use App\Http\Controllers\Lab\ResultViewController;
@@ -27,7 +28,15 @@ Route::middleware(['auth', 'verified'])->prefix('lab-results')->name('lab.result
     Route::post('{result}/return', [ResultApprovalController::class, 'return'])
         ->whereNumber('result')->middleware(['can:lab.results.approve', 'throttle:60,1'])->name('return');
 
-    // Release to the patient portal: the treating doctor only, after approval.
+    // Temporary coverage is assigned independently of clinical result access.
+    Route::middleware('can:lab.results.coverage.manage')->prefix('coverage')->name('coverage.')->group(function () {
+        Route::get('/', [ResultCoverageController::class, 'index'])
+            ->middleware('audit.access:lab.release_coverage.viewed')->name('index');
+        Route::put('{order}', [ResultCoverageController::class, 'update'])->whereNumber('order')->name('update');
+        Route::delete('{order}', [ResultCoverageController::class, 'destroy'])->whereNumber('order')->name('destroy');
+    });
+
+    // Treating and covering doctors can release after approval.
     Route::get('mine', [ResultReleaseController::class, 'index'])
         ->middleware(['can:lab.results.release', 'audit.access:lab.results.inbox.viewed'])->name('mine');
     Route::post('{result}/release', [ResultReleaseController::class, 'release'])

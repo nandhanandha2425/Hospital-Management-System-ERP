@@ -7,7 +7,7 @@ use Illuminate\Foundation\Http\FormRequest;
 /**
  * Release an approved result to the patient portal. Takes NO input: the
  * releaser is the signed-in user, and anything in the body (for example
- * `released_by`) is ignored. The policy pre-checks the treating doctor;
+ * `released_by`) is ignored. The policy pre-checks the treating or covering doctor;
  * ResultService re-checks everything on the locked rows.
  */
 class ResultReleaseRequest extends FormRequest

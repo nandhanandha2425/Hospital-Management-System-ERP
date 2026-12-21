@@ -148,7 +148,10 @@ class ResultPages
         $id = (int) $doctor->getKey();
         $mine = fn (Builder $order) => $order->where(fn (Builder $q) => $q
             ->where('ordered_by', $id)
-            ->orWhereHas('encounter', fn (Builder $e) => $e->where('doctor_id', $id)));
+            ->orWhereHas('encounter', fn (Builder $e) => $e->where('doctor_id', $id))
+            ->orWhere(fn (Builder $coverage) => $coverage
+                ->where('release_covering_doctor_id', $id)
+                ->where('release_coverage_until', '>', now())));
 
         $query = fn () => LabResult::query()
             ->where('status', LabResultStatus::Approved->value)

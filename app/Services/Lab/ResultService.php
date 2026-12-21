@@ -212,9 +212,8 @@ class ResultService
      * Release the current approved version to the patient portal. Approval
      * alone never shows a result to the patient, critical results included.
      *
-     * - Only the treating doctor: holds `lab.results.release`, works at the
-     *   result's branch, and ordered the test or is the doctor of that visit.
-     *   Checked on the locked rows; nothing in the request is read.
+     * - The treating or covering doctor must hold the release permission and
+     *   belong to the order's branch. Check coverage on the locked order row.
      * - Only the current approved version, and not while a correction of it
      *   waits for approval.
      * - Stamped once with who and when. Releasing it again changes nothing.
@@ -226,10 +225,10 @@ class ResultService
         return DB::transaction(function () use ($result, $by) {
             $item = $this->lockItem((int) $result->lab_order_item_id, $by);
             $locked = $this->lockResult($result, $by);
-            $order = LabOrder::acrossBranches()->whereKey($item->lab_order_id)->firstOrFail();
+            $order = LabOrder::acrossBranches()->whereKey($item->lab_order_id)->lockForUpdate()->firstOrFail();
 
-            if (! self::isTreatingDoctor($by, $order)) {
-                throw new AuthorizationException('Only the treating doctor can release this result to the patient.');
+            if (! self::mayReleaseForOrder($by, $order)) {
+                throw new AuthorizationException('Only the treating doctor or the assigned covering doctor can release this result.');
             }
 
             if ($locked->status !== LabResultStatus::Approved) {
@@ -257,6 +256,7 @@ class ResultService
                 'version' => $locked->version,
                 'approved_by' => $locked->approved_by,
                 'released_by' => $by->id,
+                ...(! self::isTreatingDoctor($by, $order) ? ['covering_doctor' => true, 'order_branch_id' => $order->branch_id] : []),
             ]);
 
             return $locked;
@@ -286,6 +286,17 @@ class ResultService
         return (int) $visitDoctor === $id;
     }
 
+    public static function mayReleaseForOrder(User $user, LabOrder $order): bool
+    {
+        return $user->hasRole('doctor')
+            && $user->hasPermission('lab.results.release')
+            && $user->belongsToBranch((int) $order->branch_id)
+            && (self::isTreatingDoctor($user, $order) || (
+                $order->release_covering_doctor_id === (int) $user->id
+                && $order->release_coverage_until?->isFuture()
+            ));
+    }
+
     /**
      * Whether the Release button applies: this user may release this version
      * now. Only drives the screen; release() re-checks everything on locked rows.
@@ -295,9 +306,7 @@ class ResultService
         return $result->status === LabResultStatus::Approved
             && $result->released_at === null
             && $item->status === LabItemStatus::Approved
-            && $user->hasPermission('lab.results.release')
-            && $user->belongsToBranch((int) $result->branch_id)
-            && self::isTreatingDoctor($user, $item->order);
+            && self::mayReleaseForOrder($user, $item->order);
     }
 
     /**
