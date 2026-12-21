@@ -9,10 +9,11 @@ defineProps<Props>();
 </script>
 
 <template>
-    <div class="flex aspect-square size-8 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground">
-        <AppLogoIcon class="size-5 fill-current text-white dark:text-black" />
+    <div class="flex aspect-square size-9 items-center justify-center rounded-sm border border-sidebar-primary/60 text-sidebar-primary">
+        <AppLogoIcon class="size-4 fill-current" />
     </div>
-    <div class="ml-1 grid flex-1 text-left text-sm">
-        <span class="mb-0.5 truncate font-semibold leading-none">Hospital ERP</span>
+    <div class="ml-1 grid flex-1 text-left leading-none">
+        <span class="truncate font-display text-xl font-semibold tracking-wide">Hospital ERP</span>
+        <span class="mt-1 truncate text-[0.625rem] font-medium uppercase tracking-[0.22em] text-sidebar-primary">Care management</span>
     </div>
 </template>

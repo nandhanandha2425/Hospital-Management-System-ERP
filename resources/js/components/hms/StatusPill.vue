@@ -17,10 +17,10 @@ const props = withDefaults(
 
 const tones = {
     neutral: 'border-border bg-muted text-foreground',
-    info: 'border-sky-300 bg-sky-50 text-sky-900 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-100',
-    success: 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100',
-    warning: 'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100',
-    danger: 'border-red-300 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100',
+    info: 'border-[#B8CBDB] bg-[#E4ECF3] text-[#264F73] dark:border-sky-800 dark:bg-sky-950 dark:text-sky-100',
+    success: 'border-[#B5CFBF] bg-[#E6EFE9] text-[#1F5A3B] dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100',
+    warning: 'border-[#E2CC96] bg-[#F6EBD0] text-[#6E4A0B] dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100',
+    danger: 'border-[#E0B6B0] bg-[#F7E4E1] text-[#8A2424] dark:border-red-800 dark:bg-red-950 dark:text-red-100',
 } as const;
 
 const defaultIcons: Record<string, LucideIcon> = {
@@ -37,7 +37,11 @@ const iconComponent = computed(() => (props.icon === false ? null : (props.icon 
 <template>
     <span
         :class="
-            cn('inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold', tones[tone], props.class)
+            cn(
+                'inline-flex items-center gap-1 whitespace-nowrap rounded-sm border px-2.5 py-0.5 text-[0.6875rem] font-medium uppercase tracking-[0.08em]',
+                tones[tone],
+                props.class,
+            )
         "
     >
         <component :is="iconComponent" v-if="iconComponent" class="size-3.5 shrink-0" aria-hidden="true" />

@@ -11,6 +11,8 @@ import { computed } from 'vue';
 const props = defineProps<{
     title: string;
     description?: string;
+    /** Small uppercase label above the title, e.g. the module name. */
+    eyebrow?: string;
     breadcrumbs?: BreadcrumbItem[];
     notice?: string | null;
     /** Hide the default <h1> header when a page provides its own (it must still render an <h1>). */
@@ -24,11 +26,13 @@ const crumbs = computed<BreadcrumbItem[]>(() => (props.breadcrumbs?.length ? pro
     <Head :title="title" />
 
     <AppLayout :breadcrumbs="crumbs">
-        <div class="flex flex-1 flex-col gap-4 p-4 md:p-6">
-            <header v-if="!customHeader" class="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                    <h1 class="text-xl font-semibold tracking-tight md:text-2xl">{{ title }}</h1>
-                    <p v-if="description" class="text-sm text-muted-foreground">{{ description }}</p>
+        <div class="mx-auto flex w-full max-w-[1400px] flex-1 flex-col gap-6 p-5 md:p-10">
+            <header v-if="!customHeader" class="flex flex-wrap items-end justify-between gap-4">
+                <div class="space-y-3">
+                    <p v-if="eyebrow" class="eyebrow">{{ eyebrow }}</p>
+                    <h1 class="font-display text-3xl font-semibold leading-tight md:text-4xl">{{ title }}</h1>
+                    <span class="gold-rule" aria-hidden="true" />
+                    <p v-if="description" class="max-w-2xl text-base text-muted-foreground">{{ description }}</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <slot name="actions" />
@@ -39,7 +43,7 @@ const crumbs = computed<BreadcrumbItem[]>(() => (props.breadcrumbs?.length ? pro
             <div role="status" aria-live="polite" class="empty:hidden">
                 <p
                     v-if="notice"
-                    class="rounded-md border border-sky-300 bg-sky-50 px-3 py-2 text-sm text-sky-900 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-100"
+                    class="rounded-sm border border-l-2 border-[#B8CBDB] border-l-[#264F73] bg-[#E4ECF3] px-4 py-2.5 text-sm text-[#264F73] dark:border-sky-800 dark:bg-sky-950 dark:text-sky-100"
                 >
                     {{ notice }}
                 </p>
